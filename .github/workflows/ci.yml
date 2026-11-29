@@ -8,6 +8,12 @@ on:
 # do SHA (Dependabot podbija); checkout bez tokenu w .git; npm ci bez skryptów instalacyjnych zależności.
 permissions: {}
 
+# Jeden przebieg na ref: na main kolejka (latest wypycha zawsze najnowszy commit),
+# na innych gałęziach nowy push anuluje trwający przebieg.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
