@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI concurrency: wyścig o tag latest (#30)</title>
+<style>
+:root{--bg:#0f1419;--panel:#161d26;--panel2:#1d2631;--fg:#e3e8ee;--muted:#93a1b0;--border:#2b3846;--accent:#6cb6ff;
+--ok:#3fb950;--okbg:rgba(63,185,80,.14);--mod:#d29922;--modbg:rgba(210,153,34,.15);--rm:#f85149;--rmbg:rgba(248,81,73,.14);
+--ver:#2bb3a3;--asm:#b392f0;--inf:#58a6ff;--open:#f778ba;--risk:#ff7b54;--code:#0b1016;--pend:#d29922;--test:#4c8ed9;--dock:#a371f7}
+html.light{--bg:#f7f8fa;--panel:#ffffff;--panel2:#eef1f5;--fg:#1c2430;--muted:#5a6878;--border:#d5dce4;--accent:#0b62c4;
+--ok:#1a7f37;--okbg:rgba(26,127,55,.10);--mod:#9a6700;--modbg:rgba(154,103,0,.10);--rm:#cf222e;--rmbg:rgba(207,34,46,.09);
+--ver:#0f766e;--asm:#7a4fd0;--inf:#0b62c4;--open:#bf3989;--risk:#c2410c;--code:#f1f4f8;--pend:#b7791f;--test:#2f6fbf;--dock:#7c4dcc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:8px;padding:12px 14px;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0}
+a{color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);width:0;z-index:50}
+#sidebar{position:fixed;top:0;left:0;bottom:0;width:270px;background:var(--panel);border-right:1px solid var(--border);overflow:auto;padding:18px 14px;z-index:40}
+#sidebar h2{font-size:14px;margin:0 0 4px}
+#sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+#sidebar nav a{display:block;padding:5px 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:13.5px}
+#sidebar nav a.active{background:var(--panel2);color:var(--fg);border-left:3px solid var(--accent)}
+#sidebar nav a:hover{color:var(--fg)}
+.tools{display:flex;gap:6px;margin:10px 0 14px}
+button,select,input{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:4px 10px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#menuBtn{display:none;position:fixed;top:8px;left:8px;z-index:60}
+main{margin-left:270px;padding:28px 44px 80px;max-width:1120px}
+section{padding-top:18px;border-bottom:1px solid var(--border);padding-bottom:26px}
+h1{font-size:26px;margin:.2em 0 .3em}
+h2{font-size:22px;margin:.6em 0 .4em}
+h3{font-size:17px;margin:1.1em 0 .4em}
+.muted{color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel2)}
+.lbl{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:9px;border:1px solid;margin:0 2px;vertical-align:1px;white-space:nowrap}
+.lbl.ver{color:var(--ver);border-color:var(--ver)}.lbl.pro{color:var(--ok);border-color:var(--ok)}
+.lbl.inf{color:var(--inf);border-color:var(--inf)}.lbl.asm{color:var(--asm);border-color:var(--asm)}
+.lbl.open{color:var(--open);border-color:var(--open)}.lbl.risk{color:var(--risk);border-color:var(--risk)}
+.callout{border-left:4px solid var(--accent);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.callout.risk{border-color:var(--risk)}.callout.open{border-color:var(--open)}.callout.inf{border-color:var(--inf)}.callout.ok{border-color:var(--ok)}
+.bluf{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.card h4{margin:0 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+details{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+.diag{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px;overflow:auto}
+.diag svg{display:block;max-width:100%;height:auto}
+.node{cursor:pointer}
+.node rect{fill:var(--panel2);stroke:var(--border);stroke-width:1.5}
+.node:hover rect,.node:focus rect,.node.sel rect{stroke:var(--accent);stroke-width:2.5}
+.node:focus{outline:none}
+svg text{fill:var(--fg);font-size:12px}
+svg .sm{font-size:10.5px;fill:var(--muted)}
+svg .edge{stroke:var(--muted);stroke-width:1.5;fill:none}
+#nodeInfo{min-height:70px}
+.diff .add{background:var(--okbg);color:var(--ok);display:block}
+.diff .del{background:var(--rmbg);color:var(--rm);display:block}
+.diff .ctx{display:block}
+.ok{color:var(--ok)}.bad{color:var(--rm)}.warn{color:var(--mod)}
+.sim{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px}
+.simrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.presets button{font-size:13px}
+.presets button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+#runsTbl input{width:70px;padding:2px 6px}
+#verdict{font-weight:600;padding:10px 12px;border-radius:8px;margin:10px 0}
+#verdict.v-ok{background:var(--okbg);color:var(--ok)}#verdict.v-fail{background:var(--rmbg);color:var(--rm)}#verdict.v-info{background:var(--panel2)}
+#simLog{max-height:220px;overflow:auto;background:var(--code);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12.5px}
+#simLog .future{opacity:.3}
+.reg{display:flex;gap:10px;flex-wrap:wrap}
+.reg .tag{border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:12.5px}
+.reg .tag.latest{border-color:var(--accent)}
+.quiz textarea{width:100%;min-height:52px;background:var(--panel2);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:6px;font:inherit}
+.quiz .ans{display:none;margin-top:8px;border-left:3px solid var(--ok);padding-left:10px}
+.quiz .ans.show{display:block}
+.legend td:first-child{white-space:nowrap}
+@media (max-width:900px){#sidebar{transform:translateX(-100%);transition:transform .2s}#sidebar.open{transform:none}#menuBtn{display:block}main{margin-left:0;padding:48px 16px}.grid2,.grid3{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<button id="menuBtn" aria-label="Menu rozdziałów">☰ Rozdziały</button>
+<aside id="sidebar">
+<h2>CI concurrency (#30)</h2>
+<div class="sub">Wyścig o <code>latest</code> i kolejka przebiegów na <code>main</code></div>
+<div class="tools"><button id="themeBtn" aria-label="Przełącz motyw">☀/☾ Motyw</button></div>
+<nav id="nav">
+<a href="#c1">1. W skrócie (BLUF)</a>
+<a href="#c2">2. Pojęcia od podstaw</a>
+<a href="#c3">3. Obecny system</a>
+<a href="#c4">4. Problem i przyczyna</a>
+<a href="#c5">5. Rozwiązanie</a>
+<a href="#c6">6. Przed i po</a>
+<a href="#c7">7. Symulator</a>
+<a href="#c8">8. Decyzje i kompromisy</a>
+<a href="#c9">9. Roadmapa i stan</a>
+<a href="#c10">10. Testy i weryfikacja</a>
+<a href="#c11">11. Sprawdź się</a>
+<a href="#c12">12. Model mentalny</a>
+</nav>
+<table class="legend" style="font-size:12px;margin-top:14px">
+<tr><td><span class="lbl ver">zweryfikowane</span></td><td>sprawdzone w kodzie, git, CI, GHCR lub dokumentacji w tej sesji</td></tr>
+<tr><td><span class="lbl pro">proponowane</span></td><td>zachowanie po zmianie</td></tr>
+<tr><td><span class="lbl inf">wniosek</span></td><td>moje rozumowanie</td></tr>
+<tr><td><span class="lbl asm">założenie</span></td><td>niesprawdzone (podano, jak sprawdzić)</td></tr>
+<tr><td><span class="lbl open">otwarte</span></td><td>decyzja do podjęcia</td></tr>
+<tr><td><span class="lbl risk">ryzyko</span></td><td>co może pójść źle</td></tr>
+</table>
+</aside>
+<main>
+
+<section id="c1">
+<h1>Concurrency w CI: dlaczego <code>latest</code> wskazywał na stary commit</h1>
+<p class="muted">Issue <a href="https://github.com/LukasBola/dev-ops-teamable-app/issues/30">#30</a> · PR #63 (zmergowany 2026-11-29 21:22, <code>15a075d</code>) · materiał przygotowany 2026-11-29</p>
+<div class="callout ok"><b>Stan na dziś:</b> zmiana jest już na <code>main</code> i zadziałała w praktyce: przebieg dla #62 czekał w kolejce na przebieg #63, a <code>:latest</code> obu obrazów wskazuje na HEAD <code>main</code> (<code>8635574</code>). <span class="lbl ver">zweryfikowane</span> Ten materiał tłumaczy, dlaczego to działa, gdzie są granice i co zostało otwarte.</div>
+<div class="bluf">
+<p><b>Problem.</b> Każdy merge do <code>main</code> uruchamia osobny przebieg CI. Dwa przebiegi szły równolegle, a oba wypychały ruchomy tag <code>latest</code>. Wygrywał ten, który <i>skończył</i> później, a nie ten z nowszym commitem. 2026-11-24 <code>latest</code> wskazał na starszy <code>2a13cef</code> (#22) zamiast <code>628a71e</code> (#13). <span class="lbl ver">zweryfikowane</span></p>
+<p><b>Dlaczego to ważne.</b> Z <code>latest</code> korzystają README i lokalny test dymny Etapu 5 (Task 2). Kto pobierze <code>latest</code>, dostaje stary kod i o tym nie wie. Wdrożeń Etapu 5 to nie dotyczy, bo biorą digesty z <code>needs.docker.outputs</code>. <span class="lbl ver">zweryfikowane</span></p>
+<p><b>Rozwiązanie.</b> Blok <code>concurrency</code> na poziomie workflow, z grupą per ref. Na <code>main</code> przebiegi czekają w kolejce, więc ostatni <code>push latest</code> zawsze pochodzi z najnowszego przebiegu. Na pozostałych gałęziach nowy push anuluje trwający przebieg.</p>
+<p><b>Co się zmienia:</b> 6 linii w <code>ci.yml</code> i 2 wiersze w planie Etapu 5. <b>Co zostaje bez zmian:</b> joby, tagi, warunki <code>push</code> i digesty.</p>
+<p><b>TL;DR:</b> zamiast równoległego wyścigu jest jedna kolejka na <code>main</code>. Kosztem jest czas, bo drugi merge czeka na pierwszy.</p>
+<p><b>Jedno zdanie do zapamiętania:</b> <i>„Ruchomy tag ustawia ten, kto pisze ostatni. Concurrency sprawia, że ostatni piszący to najnowszy commit.”</i></p>
+</div>
+</section>
+
+<section id="c2">
+<h2>2. Pojęcia od podstaw</h2>
+<p>Każde pojęcie opieram na poprzednim. Rozwiń po kolei.</p>
+<details open><summary>2.1 Przebieg workflow (run)</summary>
+<p><b>Intuicja (ELI5):</b> każdy merge to osobny „kurier”, który bierze paczkę (commit), sprawdza ją i dostarcza do magazynu.</p>
+<p><b>Technicznie:</b> zdarzenie <code>push</code> na <code>main</code> tworzy jeden <i>run</i> workflow <code>CI</code>. Run ma joby <code>frontend</code>, <code>backend</code> → <code>e2e</code> → <code>docker</code> (<code>.github/workflows/ci.yml:18,60,107,154</code>). <span class="lbl ver">zweryfikowane</span></p>
+<p><b>Tutaj:</b> merge PR #22 i #13 w odstępie 35 s dał dwa niezależne runy. <b>Gdzie analogia zawodzi:</b> kurierzy nie wiedzą o sobie nawzajem, a <code>needs:</code> porządkuje joby tylko <i>wewnątrz</i> jednego runu.</p></details>
+<details><summary>2.2 Tag ruchomy, tag commitowy i digest</summary>
+<p><b>Intuicja:</b> digest to numer seryjny paczki, który się nie zmienia. <code>:&lt;sha7&gt;</code> to etykieta „paczka z commita X”. <code>latest</code> to karteczka „najnowsza paczka”, którą każdy kurier może przykleić gdzie indziej.</p>
+<table><tr><th>Odwołanie</th><th>Zmienne?</th><th>Kto używa tutaj</th></tr>
+<tr><td><code>obraz@sha256:…</code> (digest)</td><td>nie</td><td>wdrożenia Etapu 5 (plan, L47: „Deploy zawsze po digeście… nigdy latest”) <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td><code>:&lt;sha7&gt;</code></td><td>rzadko (Re-run joba <code>docker</code> go przesuwa, plan L47)</td><td>ślad, który commit zbudowano</td></tr>
+<tr><td><code>:latest</code></td><td>przy każdym przebiegu na <code>main</code></td><td>README L209, lokalny smoke Etapu 5 (plan L203) <span class="lbl ver">zweryfikowane</span></td></tr></table>
+<p><b>Gdzie analogia zawodzi:</b> rejestr nie pilnuje, czy nowa karteczka jest „nowsza”. Przyjmuje każdą zmianę.</p></details>
+<details><summary>2.3 Wyścig (race condition), czyli wygrywa ostatni zapis</summary>
+<p><b>Intuicja:</b> dwie osoby jednocześnie poprawiają ten sam plik w chmurze. Zostaje wersja tej, która zapisała później.</p>
+<p><b>Technicznie:</b> GHCR traktuje <code>push :latest</code> jako nadpisanie. Wynik zależy od <i>kolejności zakończenia</i> runów, a ta zależy od czasu testów, kolejki runnerów i cache. Kolejność commitów nie ma znaczenia. <span class="lbl inf">wniosek</span></p></details>
+<details><summary>2.4 Grupa concurrency</summary>
+<p><b>Intuicja:</b> jedno okienko na poczcie dla każdej gałęzi. Przy okienku stoi jedna osoba, a w kolejce czeka najwyżej jedna.</p>
+<p><b>Technicznie (dokumentacja GitHub):</b> „there can be at most one running job or workflow in a concurrency group at any time”. Nowy run w zajętej grupie dostaje status <code>pending</code>. <span class="lbl ver">zweryfikowane</span> (docs.github.com, workflow-syntax <code>concurrency</code>)</p>
+<p><b>Tutaj:</b> <code>group: ci-${{ github.ref }}</code> daje grupę <code>ci-refs/heads/main</code> dla main, <code>ci-refs/heads/feat/x</code> dla gałęzi i <code>ci-refs/pull/63/merge</code> dla zdarzenia <code>pull_request</code>.</p></details>
+<details><summary>2.5 Pending vs in-progress i domyślne anulowanie oczekującego</summary>
+<p>Domyślnie (<code>queue: single</code>) w grupie czeka najwyżej <b>jeden</b> run. Gdy przychodzi nowy, poprzedni oczekujący jest <b>anulowany</b> i zastąpiony. <span class="lbl ver">zweryfikowane</span> (docs)</p>
+<p><b>Skutek tutaj:</b> trzy merge'e w trakcie jednego runu: pierwszy biegnie, drugi zostaje anulowany, trzeci czeka. Commit środkowy nie dostaje obrazu <code>:&lt;sha7&gt;</code>. To znane ograniczenie, opisane w issue.</p></details>
+<details><summary>2.6 cancel-in-progress (także jako wyrażenie)</summary>
+<p><code>cancel-in-progress: true</code> anuluje także <b>trwający</b> run. Może to być wyrażenie z kontekstów <code>github</code>, <code>inputs</code>, <code>vars</code>. <span class="lbl ver">zweryfikowane</span> (docs)</p>
+<p><b>Tutaj:</b> <code>${{ github.ref != 'refs/heads/main' }}</code> daje <code>false</code> na main (kolejka) i <code>true</code> wszędzie indziej (najnowszy push wygrywa, stary run nie zużywa minut).</p></details>
+<details><summary>2.7 queue: max i zastrzeżenie o FIFO</summary>
+<p><code>queue: max</code> pozwala czekać do 100 runom (nikt nie jest anulowany przez nowszy). Połączenie <code>queue: max</code> z <code>cancel-in-progress: true</code> to błąd walidacji. <span class="lbl ver">zweryfikowane</span> (docs)</p>
+<p>Dokumentacja zastrzega: kolejność FIFO liczy się od momentu, w którym run <i>zaczął czekać na grupę</i>, a nie od utworzenia: „ordering is not guaranteed”. <span class="lbl ver">zweryfikowane</span> (docs) To jest granica tej poprawki (rozdział 8).</p></details>
+</section>
+
+<section id="c3">
+<h2>3. Obecny system</h2>
+<p>Diagram w stylu C4 (poziom kontenerów). Kliknij węzeł albo zaznacz go klawiszem Tab i naciśnij Enter.</p>
+<div class="diag">
+<svg viewBox="0 0 900 330" role="img" aria-label="Diagram: merge na main uruchamia run CI z jobami frontend, backend, e2e i docker; job docker wypycha obrazy do GHCR z tagami sha i latest; z latest korzystają README i lokalny smoke, z digestów wdrożenia Etapu 5">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+<path class="edge" d="M140,70 L190,70" marker-end="url(#arr)"/>
+<path class="edge" d="M330,50 L370,40" marker-end="url(#arr)"/>
+<path class="edge" d="M330,90 L370,100" marker-end="url(#arr)"/>
+<path class="edge" d="M490,40 L520,65" marker-end="url(#arr)"/>
+<path class="edge" d="M490,100 L520,75" marker-end="url(#arr)"/>
+<path class="edge" d="M600,70 L630,70" marker-end="url(#arr)"/>
+<path class="edge" d="M700,95 L700,170" marker-end="url(#arr)"/>
+<path class="edge" d="M650,230 L560,270" marker-end="url(#arr)"/>
+<path class="edge" d="M700,250 L700,275" marker-end="url(#arr)"/>
+<path class="edge" d="M760,230 L830,270" marker-end="url(#arr)"/>
+<g class="node" tabindex="0" role="button" data-n="merge" aria-label="Merge PR na main"><rect x="10" y="40" width="130" height="60" rx="8"/><text x="22" y="66">Merge PR → main</text><text class="sm" x="22" y="84">zdarzenie push</text></g>
+<g class="node" tabindex="0" role="button" data-n="run" aria-label="Run workflow CI"><rect x="190" y="30" width="140" height="80" rx="8"/><text x="202" y="56">Run „CI”</text><text class="sm" x="202" y="74">ci.yml · concurrency</text><text class="sm" x="202" y="90">L13–15</text></g>
+<g class="node" tabindex="0" role="button" data-n="fe" aria-label="Job frontend"><rect x="370" y="20" width="120" height="40" rx="6"/><text x="382" y="45">frontend</text></g>
+<g class="node" tabindex="0" role="button" data-n="be" aria-label="Job backend"><rect x="370" y="80" width="120" height="40" rx="6"/><text x="382" y="105">backend</text></g>
+<g class="node" tabindex="0" role="button" data-n="e2e" aria-label="Job e2e"><rect x="520" y="50" width="80" height="40" rx="6"/><text x="540" y="75">e2e</text></g>
+<g class="node" tabindex="0" role="button" data-n="docker" aria-label="Job docker"><rect x="630" y="45" width="140" height="50" rx="6"/><text x="642" y="68">docker</text><text class="sm" x="642" y="84">meta + build-push</text></g>
+<g class="node" tabindex="0" role="button" data-n="ghcr" aria-label="Rejestr GHCR"><rect x="620" y="170" width="180" height="80" rx="8"/><text x="632" y="194">GHCR</text><text class="sm" x="632" y="212">teamable-backend / -frontend</text><text class="sm" x="632" y="228">:&lt;sha7&gt; · :latest · digest</text></g>
+<g class="node" tabindex="0" role="button" data-n="readme" aria-label="README"><rect x="440" y="270" width="130" height="50" rx="8"/><text x="452" y="292">README</text><text class="sm" x="452" y="309">:latest (L209)</text></g>
+<g class="node" tabindex="0" role="button" data-n="smoke" aria-label="Lokalny smoke Etapu 5"><rect x="620" y="275" width="170" height="50" rx="8"/><text x="632" y="297">Smoke lokalny (Etap 5 T2)</text><text class="sm" x="632" y="313">:latest (plan L203)</text></g>
+<g class="node" tabindex="0" role="button" data-n="deploy" aria-label="Wdrożenia Etapu 5"><rect x="800" y="270" width="95" height="50" rx="8"/><text x="810" y="292">Deploy E5</text><text class="sm" x="810" y="309">po digeście</text></g>
+</svg>
+</div>
+<div id="nodeInfo" class="card" aria-live="polite"><span class="muted">Wybierz węzeł, żeby zobaczyć jego odpowiedzialność i odwołanie do pliku.</span></div>
+
+<h3>Przepływ wykonania (jeden run na main)</h3>
+<ol>
+<li><code>frontend</code> i <code>backend</code> równolegle: lint, format, typy, testy, build (ok. 1–2 min). <span class="lbl ver">zweryfikowane</span> (run 46311792379)</li>
+<li><code>e2e</code> (<code>needs: [frontend, backend]</code>): ok. 3 min.</li>
+<li><code>docker</code> (<code>needs: [frontend, backend, e2e]</code>): meta, build i push obu obrazów, ok. 1,5–3 min.</li>
+</ol>
+<h3>Kontrakt tagowania (fragment <code>ci.yml:172–202</code>)</h3>
+<pre><code>- name: Docker meta — backend
+  uses: docker/metadata-action@dc80… # v6.2.0
+  with:
+    images: ghcr.io/${{ github.repository_owner }}/teamable-backend
+    tags: |
+      type=sha,prefix=                                  # :&lt;sha7&gt;
+      type=raw,value=latest,enable={{is_default_branch}} # :latest tylko na main
+…
+- name: Build and push backend
+  with:
+    push: ${{ github.ref == 'refs/heads/main' }}      # L194</code></pre>
+<p><b>Wejście → wyjście:</b> push <code>8635574</code> na main daje w GHCR <code>teamable-backend:8635574</code> i przesuwa <code>teamable-backend:latest</code>. Etykieta <code>org.opencontainers.image.revision</code> = pełny SHA. <span class="lbl ver">zweryfikowane</span> (<code>docker buildx imagetools inspect</code>, 2026-11-29)</p>
+<div class="callout inf"><b>Na co zwrócić uwagę:</b> <code>enable={{is_default_branch}}</code> sprawdza tylko, <i>na jakiej gałęzi</i> jest run. Nie sprawdza, czy jego commit jest wciąż najnowszy. <span class="lbl inf">wniosek</span> Tu powstaje luka.</div>
+</section>
+
+<section id="c4">
+<h2>4. Problem i przyczyna źródłowa</h2>
+<div class="grid2">
+<div class="card"><h4>Oczekiwane</h4><code>:latest</code> = obraz z HEAD <code>main</code> (<code>628a71e</code>, #13)</div>
+<div class="card"><h4>Rzeczywiste (2026-11-24)</h4><code>:latest</code> = obraz z <code>2a13cef</code> (#22), czyli starszego commita</div>
+</div>
+<h3>Oś czasu incydentu (czasy jobów z API GitHub, UTC)</h3>
+<div class="diag">
+<svg viewBox="0 0 900 190" role="img" aria-label="Oś czasu: run #22 utworzony 21:28:38, docker 21:33:57 do 21:37:00; run #13 utworzony 21:29:13, docker 21:34:08 do 21:36:33; run #22 kończy jako ostatni, więc latest wskazuje starszy commit">
+<text x="130" y="20" class="sm">21:28</text><text x="274" y="20" class="sm">21:30</text><text x="418" y="20" class="sm">21:32</text><text x="562" y="20" class="sm">21:34</text><text x="706" y="20" class="sm">21:36</text>
+<text x="10" y="60">#22 · 2a13cef (starszy)</text>
+<rect x="190" y="45" width="384" height="22" fill="var(--test)" opacity=".8"/><rect x="574" y="45" width="220" height="22" fill="var(--dock)"/>
+<text x="10" y="120">#13 · 628a71e (nowszy)</text>
+<rect x="232" y="105" width="314" height="22" fill="var(--test)" opacity=".8"/><rect x="546" y="105" width="175" height="22" fill="var(--dock)"/>
+<line x1="721" y1="95" x2="721" y2="160" stroke="var(--ok)" stroke-dasharray="4 3"/><text x="640" y="175" class="sm">21:36:33 latest → 628a71e</text>
+<line x1="794" y1="35" x2="794" y2="160" stroke="var(--rm)" stroke-width="2"/><text x="760" y="32" class="sm" style="fill:var(--rm)">21:37:00 latest → 2a13cef ✗</text>
+<rect x="190" y="150" width="12" height="10" fill="var(--test)" opacity=".8"/><text x="206" y="159" class="sm">testy (frontend/backend/e2e)</text>
+<rect x="400" y="150" width="12" height="10" fill="var(--dock)"/><text x="416" y="159" class="sm">job docker</text>
+</svg>
+</div>
+<p class="muted">Model z diagramu traktuje koniec joba <code>docker</code> jako moment pushu. Według issue push backendu nastąpił 21:35:30 (#22) vs 21:35:22 (#13), a frontendu 21:36:52 vs 21:36:24. W obu obrazach #22 był ostatni. <span class="lbl ver">zweryfikowane</span> (treść issue, czasy jobów z <code>gh run view</code>)</p>
+<h3>5 × dlaczego</h3>
+<ol>
+<li>Dlaczego <code>latest</code> wskazywał stary commit? Bo run #22 wypchnął go <b>po</b> runie #13.</li>
+<li>Dlaczego #22 skończył później, choć zaczął wcześniej? Bo job <code>docker</code> trwał 183 s zamiast 145 s (czas budowy jest zmienny). <span class="lbl ver">zweryfikowane</span></li>
+<li>Dlaczego to w ogóle miało znaczenie? Bo oba runy biegły <b>równolegle</b> i oba pisały do tego samego tagu.</li>
+<li>Dlaczego biegły równolegle? Bo <code>ci.yml</code> nie miał <code>concurrency</code>, a GitHub domyślnie uruchamia każdy run niezależnie.</li>
+<li>Dlaczego nic tego nie wychwyciło? Bo <code>enable={{is_default_branch}}</code> pyta o gałąź, nie o „czy jestem najnowszy”, a rejestr przyjmuje każde nadpisanie. <b>Przyczyna źródłowa: brak serializacji pisarzy współdzielonego, ruchomego wskaźnika.</b> <span class="lbl inf">wniosek</span></li>
+</ol>
+<h3>Dlaczego istniejące mechanizmy nie chroniły</h3>
+<table><tr><th>Mechanizm</th><th>Co robi</th><th>Dlaczego nie pomaga</th></tr>
+<tr><td><code>needs:</code></td><td>kolejność jobów</td><td>działa tylko w obrębie jednego runu</td></tr>
+<tr><td><code>push: github.ref == main</code></td><td>blokuje push z gałęzi</td><td>oba runy były na main</td></tr>
+<tr><td>tag <code>:&lt;sha7&gt;</code></td><td>unikalny per commit</td><td>był poprawny; problem dotyczy tylko <code>latest</code></td></tr>
+<tr><td>ochrona <code>main</code> / PR</td><td>wymaga zielonego CI</td><td>dotyczy wejścia kodu, nie kolejności wyjścia</td></tr></table>
+<h3>Konsekwencje</h3>
+<p>Ktoś robi <code>docker pull …:latest</code>, testuje „najnowszą wersję” i dostaje kod sprzed ostatniego merge'a. Błąd jest cichy, bo nic nie jest czerwone. Dla Etapu 5 kolejka przy okazji porządkuje kolejność wdrożeń dev/staging przy nakładających się runach. <span class="lbl inf">wniosek</span> (issue)</p>
+</section>
+
+<section id="c5">
+<h2>5. Proponowane (i wdrożone) rozwiązanie</h2>
+<h3>Poziom koncepcyjny</h3>
+<p>Pisarze współdzielonego wskaźnika muszą pisać po kolei, w kolejności commitów. Nie da się „cofnąć” wyścigu po fakcie, więc trzeba nie dopuścić do równoległości.</p>
+<h3>Poziom architektury</h3>
+<p>Granicą serializacji jest <b>cały run</b> (poziom workflow), a nie pojedynczy job. Dzięki temu kolejność wejścia do kolejki to kolejność utworzenia runów (merge'y), a nie kolejność skończenia testów. <span class="lbl inf">wniosek</span> (rozdział 8 pokazuje, dlaczego poziom joba by zawiódł)</p>
+<h3>Poziom komponentu (<code>ci.yml:11–15</code>)</h3>
+<pre><code># Jeden przebieg na ref: na main kolejka (latest wypycha zawsze najnowszy commit),
+# na innych gałęziach nowy push anuluje trwający przebieg.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}</code></pre>
+<h3>Siatka decyzji dla każdej zmiany</h3>
+<table>
+<tr><th></th><th><code>group: ci-${{ github.ref }}</code></th><th><code>cancel-in-progress: ref != main</code></th><th>Plan Etapu 5 (L39, L314)</th></tr>
+<tr><th>CO</th><td>jedna grupa na ref</td><td>main: kolejka; gałęzie: anuluj stary</td><td>Task 4 nie zależy już od #30</td></tr>
+<tr><th>DLACZEGO</th><td>main ma być serializowany, a gałęzie nie mogą blokować się nawzajem</td><td>na main każdy run kończy się pushem; na gałęzi liczy się tylko ostatni push</td><td>podpisy są per digest, więc kolejność runów ich nie dotyczy</td></tr>
+<tr><th>JAK</th><td>GitHub ocenia wyrażenie przy kolejkowaniu runu</td><td>wyrażenie zwraca <code>true</code>/<code>false</code></td><td>edycja tabeli zależności i „Consumes”</td></tr>
+<tr><th>GDZIE</th><td><code>ci.yml:14</code></td><td><code>ci.yml:15</code></td><td><code>docs/superpowers/plans/2026-06-17-etap5-wdrozenia.md:39,314</code></td></tr>
+<tr><th>BEZ TEGO</th><td>wyścig o <code>latest</code> (incydent 24.11)</td><td>na main: anulowanie trwającego runu, czyli commit bez obrazu przy każdym szybkim merge'u; na gałęziach: zmarnowane minuty</td><td>sztuczna blokada Etapu 5</td></tr>
+<tr><th>WERYFIKACJA</th><td>run #62 czekał 21:23:13→21:28:06 <span class="lbl ver">zweryfikowane</span></td><td>dwa pushe na gałąź → pierwszy <code>cancelled</code> <span class="lbl open">otwarte</span> (jeszcze nie zaobserwowane)</td><td><code>git show e745ea6</code> <span class="lbl ver">zweryfikowane</span></td></tr>
+</table>
+<h3>Przypadki brzegowe</h3>
+<table><tr><th>Sytuacja</th><th>Zachowanie po zmianie</th><th>Etykieta</th></tr>
+<tr><td>2 merge'e w trakcie runu</td><td>drugi czeka (<code>pending</code>), startuje po pierwszym</td><td><span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>3+ merge'e w trakcie runu</td><td>środkowe anulowane, bez <code>:&lt;sha7&gt;</code>; <code>latest</code> poprawny</td><td><span class="lbl ver">docs</span> <span class="lbl risk">ryzyko</span></td></tr>
+<tr><td>Ręczny „Re-run” starego runu na main</td><td>run wchodzi do pustej grupy i przestawia <code>latest</code> na stary commit</td><td><span class="lbl inf">wniosek</span> <span class="lbl risk">ryzyko</span></td></tr>
+<tr><td>Run starszego commita zaczyna czekać na grupę później (opóźnienie po stronie GitHub)</td><td>FIFO wg czasu wejścia do grupy, więc <code>latest</code> może znów wskazać starszy commit</td><td><span class="lbl ver">docs</span> <span class="lbl risk">ryzyko</span></td></tr>
+<tr><td>Push na gałąź + <code>pull_request</code> tego samego PR</td><td>różne grupy (<code>refs/heads/…</code> vs <code>refs/pull/N/merge</code>), oba runy biegną</td><td><span class="lbl inf">wniosek</span></td></tr>
+<tr><td>Tag <code>v*</code> (Etap 5)</td><td>osobna grupa <code>ci-refs/tags/v…</code>, <code>cancel-in-progress: true</code>; job <code>docker</code> i tak nie pushuje (warunek main)</td><td><span class="lbl inf">wniosek</span></td></tr>
+<tr><td>Dependabot (wiele gałęzi)</td><td>każda gałąź osobno; brak wpływu na main aż do merge'a</td><td><span class="lbl inf">wniosek</span></td></tr>
+</table>
+</section>
+
+<section id="c6">
+<h2>6. Przed i po</h2>
+<div class="grid2">
+<div><h3>Diff <code>ci.yml</code> (commit <code>e745ea6</code>)</h3>
+<pre class="diff"><code><span class="ctx"> permissions: {}</span><span class="ctx"> </span><span class="add">+# Jeden przebieg na ref: na main kolejka (latest wypycha zawsze najnowszy commit),</span><span class="add">+# na innych gałęziach nowy push anuluje trwający przebieg.</span><span class="add">+concurrency:</span><span class="add">+  group: ci-${{ github.ref }}</span><span class="add">+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}</span><span class="add">+</span><span class="ctx"> jobs:</span><span class="ctx">   frontend:</span></code></pre></div>
+<div><h3>Diff planu Etapu 5 (L39)</h3>
+<pre class="diff"><code><span class="del">- | 4 | 3, #30 | … concurrency (#30), żeby dwa przebiegi main nie ścigały się o latest i o kolejność podpisów |</span><span class="add">+ | 4 | 3 | … zalecane wcześniej concurrency (#30), żeby dwa przebiegi main nie ścigały się o latest (podpisy są per digest, więc kolejność przebiegów ich nie dotyczy) |</span></code></pre></div>
+</div>
+<table><tr><th>Scenariusz</th><th>Przed</th><th>Po</th></tr>
+<tr><td>2 szybkie merge'e na main</td><td class="bad">równolegle; <code>latest</code> = ten, kto skończy później</td><td class="ok">kolejka; <code>latest</code> = nowszy commit</td></tr>
+<tr><td>Czas od merge'a do obrazu (drugi z dwóch)</td><td>ok. 5–6 min</td><td class="warn">ok. 9–10 min (21:23:13 → 21:32:50) <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>3 merge'e w trakcie runu</td><td>3 obrazy <code>:&lt;sha7&gt;</code>, <code>latest</code> losowy</td><td class="warn">2 obrazy, <code>latest</code> poprawny</td></tr>
+<tr><td>2 pushe na gałąź PR</td><td>2 pełne runy</td><td class="ok">pierwszy anulowany (oszczędność minut)</td></tr>
+<tr><td>Re-run starego runu</td><td class="bad"><code>latest</code> cofnięty</td><td class="bad"><code>latest</code> cofnięty (bez zmian)</td></tr>
+</table>
+</section>
+
+<section id="c7">
+<h2>7. Symulator (model edukacyjny)</h2>
+<div class="callout inf"><b>Uproszczenia:</b> run = faza testów (frontend/backend/e2e) + job <code>docker</code>. Push <code>:&lt;sha7&gt;</code> i <code>:latest</code> następuje na końcu joba <code>docker</code> (w rzeczywistości backend jest pushowany przed frontendem). Brak kolejki runnerów i opóźnień GitHub. Czasy w sekundach od pierwszego zdarzenia. „Commit #” to kolejność commitów na gałęzi.</div>
+<div class="sim">
+<div class="simrow presets" id="presets" role="group" aria-label="Scenariusze"></div>
+<div class="simrow"><label for="mode">Konfiguracja CI:</label>
+<select id="mode">
+<option value="today">Przed #30: brak concurrency (odtwarza błąd)</option>
+<option value="after" selected>Po #30: workflow-level, queue: single</option>
+<option value="max">Alternatywa: workflow-level, queue: max</option>
+<option value="job">Alternatywa: concurrency tylko na jobie docker</option>
+</select></div>
+<p id="presetDesc" class="muted"></p>
+<table id="runsTbl"><thead><tr><th>Run</th><th>Ref</th><th>Commit #</th><th>Start (s)</th><th>Testy (s)</th><th>Docker (s)</th></tr></thead><tbody></tbody></table>
+<div class="diag"><svg id="gantt" viewBox="0 0 860 200" role="img" aria-label="Wykres Gantta przebiegów"></svg></div>
+<div class="simrow"><label for="scrub">Czas:</label><input type="range" id="scrub" min="0" max="100" value="0" style="flex:1"><span id="tNow" class="mono">0:00</span>
+<button id="btnStep">Następne zdarzenie ▶</button><button id="btnEnd">Do końca ⏭</button></div>
+<div class="grid2">
+<div class="card"><h4>Rejestr GHCR w chwili t</h4><div id="registry" class="reg" aria-live="polite"></div></div>
+<div class="card"><h4>Stan runów w chwili t</h4><div id="states" aria-live="polite"></div></div>
+</div>
+<div id="verdict" aria-live="polite"></div>
+<h4>Dziennik zdarzeń</h4>
+<div id="simLog" class="mono"></div>
+</div>
+</section>
+
+<section id="c8">
+<h2>8. Decyzje i kompromisy</h2>
+<h3>D1. Poziom workflow czy poziom joba <code>docker</code>? <span class="lbl ver">wybrano: workflow</span></h3>
+<table><tr><th></th><th>Workflow-level (wybrane)</th><th>Tylko job <code>docker</code></th></tr>
+<tr><td>Kolejność w kolejce</td><td>wg utworzenia runów, czyli kolejności merge'y</td><td>wg tego, który run <i>skończy testy</i> pierwszy</td></tr>
+<tr><td>Incydent 24.11</td><td class="ok">naprawiony</td><td class="warn">tu przypadkiem dobrze: #22 wchodzi do grupy joba docker po 319 s, #13 po 330 s (35 s + 295 s). 2026-11-29 odstęp wynosił tylko 4 s (239 s vs 243 s). Gdy nowszy run skończy testy szybciej, <code>latest</code> znów jest stary (preset „Szybsze testy nowszego”) <span class="lbl ver">zweryfikowane</span> (czasy jobów) <span class="lbl inf">wniosek</span> (wariant)</td></tr>
+<tr><td>Czas</td><td>drugi run czeka na cały pierwszy</td><td>szybciej, bo testy idą równolegle</td></tr>
+<tr><td>Kiedy wygrałby</td><td colspan="2">poziom joba wygrywa tylko z dodatkowym strażnikiem „czy jestem HEAD” (D4) albo gdy kolejność commitów nie ma znaczenia</td></tr></table>
+<h3>D2. <code>queue: single</code> (domyślne) czy <code>queue: max</code>? <span class="lbl open">otwarte</span></h3>
+<table><tr><th></th><th>single (obecne)</th><th>max</th></tr>
+<tr><td>Środkowe commity</td><td>anulowane, bez <code>:&lt;sha7&gt;</code></td><td>każdy commit dostaje obraz</td></tr>
+<tr><td>Opóźnienie przy serii merge'y</td><td>najwyżej 2 runy</td><td>rośnie liniowo (N × ok. 5 min)</td></tr>
+<tr><td>Zgodność</td><td>działa z wyrażeniem <code>cancel-in-progress</code></td><td>docs: <code>queue: max</code> + <code>cancel-in-progress: true</code> to błąd walidacji; czy wyrażenie <code>false</code> na main przejdzie walidację, <span class="lbl asm">założenie</span> (sprawdzić <code>actionlint</code> lub pushem testowym); ewentualnie trzeba uzależnić <code>queue</code> od ref</td></tr>
+<tr><td>Kiedy wygrałby max</td><td colspan="2">gdy Etap 5 wymaga wdrożenia/podpisu <i>każdego</i> commita lub audytu „każdy merge ma obraz”</td></tr></table>
+<h3>D3. Anulowanie na gałęziach <span class="lbl ver">wybrano: tak</span></h3>
+<p>Pros: oszczędność minut, szybszy feedback z ostatniego pushu. Cons: run anulowany w połowie nie zostawi raportu Playwrighta. Na gałęziach nic nie jest pushowane do GHCR, więc nie ma ryzyka dla rejestru. <span class="lbl ver">zweryfikowane</span> (<code>push:</code> L194/L202)</p>
+<h3>D4. Strażnik „czy mój commit to HEAD main” przed tagiem <code>latest</code> <span class="lbl open">otwarte</span></h3>
+<p>Kolejka nie pomaga przy <b>Re-run</b> starego runu i przy niegwarantowanym FIFO. Pomógłby krok, który przed tagowaniem porównuje <code>github.sha</code> z <code>git ls-remote origin refs/heads/main</code> i włącza <code>latest</code> tylko przy zgodności. <span class="lbl inf">wniosek</span></p>
+<pre><code># ilustracyjnie, nie ma tego w planie
+- id: head
+  run: echo "is_head=$([ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ] &amp;&amp; echo true || echo false)" &gt;&gt; "$GITHUB_OUTPUT"
+# w metadata-action:
+#   type=raw,value=latest,enable=${{ steps.head.outputs.is_head == 'true' }}</code></pre>
+<p><b>Koszt:</b> kilka linii plus kolejny krok w jobie. Zostaje małe okno między sprawdzeniem a pushem. <span class="lbl inf">wniosek</span> <b>Kiedy wygrywa:</b> gdy <code>latest</code> staje się ważny (np. ktoś na nim polega poza lokalnym smoke).</p>
+<h3>D5. W ogóle zrezygnować z <code>latest</code>? <span class="lbl open">otwarte</span></h3>
+<p>Najprostsze usunięcie problemu: nikt nie pisze ruchomego tagu, README i smoke używają <code>:&lt;sha7&gt;</code>. Minus: gorsza wygoda lokalna (trzeba znać SHA). Wdrożenia i tak go nie używają. <span class="lbl inf">wniosek</span></p>
+<h3>D6. Nazwa grupy <code>ci-</code> + ref</h3>
+<p>Grupy są globalne w repo. Inny workflow z tą samą nazwą grupy kolejkowałby się razem z CI. Obecnie tylko <code>ci.yml</code> ma <code>concurrency</code>. <span class="lbl asm">założenie</span> (sprawdzić: <code>rg concurrency .github/workflows</code>) Alternatywa <code>${{ github.workflow }}-${{ github.ref }}</code> jest odporna na kopiowanie bloku do nowych workflow.</p>
+</section>
+
+<section id="c9">
+<h2>9. Roadmapa i stan wykonania</h2>
+<p>Kolejność: najpierw sama poprawka (mała, odwracalna), potem dokumentacja zależności, potem porządki. Każdy krok jest niezależny od następnego.</p>
+<table><tr><th>#</th><th>Krok</th><th>Pliki</th><th>Weryfikacja</th><th>Ryzyko</th><th>Stan</th></tr>
+<tr><td>1</td><td>Blok <code>concurrency</code></td><td><code>.github/workflows/ci.yml</code></td><td>CI zielone na PR; kolejka na main</td><td>niskie, revert = usunięcie 6 linii</td><td class="ok">zrobione (PR #63, <code>15a075d</code>) <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>2</td><td>Plan Etapu 5: Task 4 bez zależności od #30</td><td><code>docs/superpowers/plans/2026-06-17-etap5-wdrozenia.md</code></td><td>diff L39, L314</td><td>brak</td><td class="ok">zrobione <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>3</td><td>Treść issue #30 bez nieaktualnego argumentu o wdrożeniu</td><td>GitHub</td><td><code>gh issue view 30</code></td><td>brak</td><td class="ok">treść już bez tego zdania <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>4</td><td>Sprzątanie lokalnych gałęzi</td><td>lokalne repo</td><td><code>git branch</code></td><td>usunięcie niezmergowanej pracy</td><td class="warn">częściowo: zostały <code>ci/concurrency</code> (zmergowana) i <code>review/etap1-4</code> <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>5</td><td>Kryterium 2 (anulowanie na gałęzi)</td><td>GitHub Actions</td><td>dwa szybkie pushe → pierwszy <code>cancelled</code></td><td>brak</td><td class="warn">nie zaobserwowane (<code>gh run list --status cancelled</code> pusto) <span class="lbl open">otwarte</span></td></tr>
+</table>
+</section>
+
+<section id="c10">
+<h2>10. Testy i weryfikacja</h2>
+<p>To zmiana konfiguracji platformy, więc testy jednostkowe niczego tu nie udowodnią. Dowody pochodzą z prawdziwego CI i z rejestru.</p>
+<table><tr><th>Wymaganie / ryzyko</th><th>Test</th><th>Oczekiwany wynik</th><th>Wynik</th></tr>
+<tr><td>AC1: drugi run na main czeka</td><td><code>gh run view 46311856294 --json jobs</code></td><td>pierwszy job startuje po końcu runu 46311792379</td><td class="ok">utworzony 21:23:13, joby od 21:28:06; poprzedni skończył 21:28:04 <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>AC2: drugi push na gałąź anuluje pierwszy</td><td>dwa pushe w odstępie &lt; 1 min, potem <code>gh run list --branch &lt;b&gt; --json conclusion</code></td><td>pierwszy run <code>push</code>: <code>cancelled</code></td><td class="warn">jeszcze nie wykonano <span class="lbl open">otwarte</span></td></tr>
+<tr><td>AC3: <code>latest</code> = HEAD main</td><td><code>docker buildx imagetools inspect ghcr.io/lukasbola/teamable-backend:latest --format '{{json .Image.Config.Labels}}'</code> (i frontend)</td><td><code>org.opencontainers.image.revision</code> = <code>git rev-parse origin/main</code></td><td class="ok">oba: <code>86355741…</code> = HEAD <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>Ryzyko: składnia wyrażenia</td><td>run na PR z tą zmianą</td><td>workflow przechodzi walidację</td><td class="ok">run 46310316930 success <span class="lbl ver">zweryfikowane</span></td></tr>
+<tr><td>Ryzyko: Re-run cofa <code>latest</code></td><td>(nie wykonywać na main) symulator, preset „Re-run”</td><td>znane ograniczenie</td><td><span class="lbl risk">ryzyko</span> zaakceptowane w issue</td></tr>
+</table>
+</section>
+
+<section id="c11">
+<h2>11. Sprawdź się</h2>
+<p>Najpierw wpisz własną odpowiedź, dopiero potem ją odsłoń (aktywne przypominanie).</p>
+<div class="quiz" id="quiz"></div>
+<h3>Feynman: wytłumacz to koledze</h3>
+<div class="quiz"><div class="card"><p>Wyjaśnij w 4–5 zdaniach, bez żargonu, czym był problem i dlaczego ta zmiana go rozwiązuje, a czego nie.</p>
+<textarea aria-label="Twoje wyjaśnienie"></textarea><button class="reveal">Pokaż wzorcową odpowiedź</button>
+<div class="ans">„Każdy merge uruchamia osobny przebieg CI, który na końcu przykleja karteczkę <code>latest</code> do swojego obrazu. Gdy dwa przebiegi biegły naraz, karteczka zostawała przy tym, który skończył później, a to nie zawsze był nowszy commit. Teraz przebiegi na <code>main</code> stoją w jednej kolejce w kolejności merge'y, więc ostatni przykleja karteczkę zawsze najnowszy. Ceną jest czekanie, a przy serii merge'y środkowe przebiegi są pomijane. Kolejka nie chroni przed ręcznym ponownym uruchomieniem starego przebiegu ani przed rzadkim przestawieniem kolejności po stronie GitHub.”</div></div></div>
+</section>
+
+<section id="c12">
+<h2>12. Model mentalny</h2>
+<div class="diag">
+<svg viewBox="0 0 860 170" role="img" aria-label="Model: merge'e A, B, C trafiają do kolejki ci-refs/heads/main; jeden run naraz; oczekujący B zastępowany przez C; ostatni zapis latest należy do najnowszego commita">
+<rect x="10" y="60" width="60" height="40" rx="6" fill="var(--panel2)" stroke="var(--border)"/><text x="30" y="85">A</text>
+<rect x="80" y="60" width="60" height="40" rx="6" fill="var(--rmbg)" stroke="var(--rm)"/><text x="100" y="85">B ✗</text>
+<rect x="150" y="60" width="60" height="40" rx="6" fill="var(--panel2)" stroke="var(--border)"/><text x="170" y="85">C</text>
+<text x="10" y="45" class="sm">merge'e w kolejności commitów</text>
+<path class="edge" d="M215,80 L270,80" marker-end="url(#arr)"/>
+<rect x="275" y="40" width="250" height="80" rx="10" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<text x="290" y="62">grupa ci-refs/heads/main</text><text x="290" y="82" class="sm">1 running (A) + 1 pending (B → zastąpiony przez C)</text><text x="290" y="100" class="sm">cancel-in-progress: false</text>
+<path class="edge" d="M525,80 L590,80" marker-end="url(#arr)"/>
+<rect x="595" y="40" width="250" height="80" rx="10" fill="var(--panel2)" stroke="var(--border)"/>
+<text x="610" y="62">GHCR</text><text x="610" y="82" class="sm">push A → latest=A</text><text x="610" y="100" class="sm">push C → latest=C ✓ (B bez :sha7)</text>
+<text x="275" y="150" class="sm">Granice: Re-run starego runu · FIFO niegwarantowane · queue: single gubi środkowe commity</text>
+</svg>
+</div>
+<div class="grid3">
+<div class="card"><h4>Kluczowe decyzje</h4>workflow-level · grupa per ref · kolejka na main, anulowanie gdzie indziej · Task 4 Etapu 5 odblokowany</div>
+<div class="card"><h4>Założenia i ryzyka</h4>Re-run cofa <code>latest</code> <span class="lbl risk">ryzyko</span> · FIFO wg wejścia do grupy <span class="lbl risk">ryzyko</span> · środkowe commity bez obrazu <span class="lbl risk">ryzyko</span> · tylko CI używa grup <span class="lbl asm">założenie</span></div>
+<div class="card"><h4>Pytania otwarte</h4>
+<ol style="margin:0;padding-left:18px">
+<li>Zostać przy <code>queue: single</code> czy przejść na <code>max</code>? <span class="lbl open">otwarte</span></li>
+<li>Dodać strażnika HEAD (D4) albo porzucić <code>latest</code> (D5)? <span class="lbl open">otwarte</span></li>
+<li>Kiedy wykonać AC2 (dwa pushe na gałąź)? <span class="lbl open">otwarte</span></li>
+<li>Usunąć lokalne <code>ci/concurrency</code> i <code>review/etap1-4</code>? <span class="lbl open">otwarte</span></li>
+</ol></div>
+</div>
+<h3>Słowniczek</h3>
+<table>
+<tr><td><b>run</b></td><td>jedno uruchomienie workflow dla jednego zdarzenia</td></tr>
+<tr><td><b>grupa concurrency</b></td><td>nazwa; w grupie biegnie najwyżej jeden run naraz</td></tr>
+<tr><td><b>pending</b></td><td>run czekający na zwolnienie grupy</td></tr>
+<tr><td><b>cancel-in-progress</b></td><td>czy nowy run anuluje trwający</td></tr>
+<tr><td><b>queue: single / max</b></td><td>ile runów może czekać (1 / do 100)</td></tr>
+<tr><td><b>tag ruchomy</b></td><td>etykieta przestawiana na nowy obraz (<code>latest</code>)</td></tr>
+<tr><td><b>digest</b></td><td>niezmienny skrót zawartości obrazu (<code>sha256:…</code>)</td></tr>
+<tr><td><b>last-writer-wins</b></td><td>przy równoczesnych zapisach zostaje ostatni</td></tr>
+</table>
+</section>
+</main>
+
+<script>
+(function(){
+var root=document.documentElement;
+try{ if(localStorage.getItem('theme')==='light'){ root.classList.add('light'); } }catch(e){}
+document.getElementById('themeBtn').onclick=function(){ root.classList.toggle('light'); try{ localStorage.setItem('theme', root.classList.contains('light')?'light':'dark'); }catch(e){} };
+var sb=document.getElementById('sidebar');
+document.getElementById('menuBtn').onclick=function(){ sb.classList.toggle('open'); };
+var links=document.querySelectorAll('#nav a'); var secs=document.querySelectorAll('main section');
+function onScroll(){
+  var h=document.documentElement; var p=h.scrollTop/((h.scrollHeight-h.clientHeight)||1);
+  document.getElementById('progress').style.width=(p*100)+'%';
+  var cur=secs[0].id; for(var i=0;i<secs.length;i++){ if(secs[i].getBoundingClientRect().top<120){ cur=secs[i].id; } }
+  for(var j=0;j<links.length;j++){ links[j].classList.toggle('active', links[j].getAttribute('href')==='#'+cur); }
+}
+window.addEventListener('scroll', onScroll); onScroll();
+for(var k=0;k<links.length;k++){ links[k].addEventListener('click', function(){ sb.classList.remove('open'); }); }
+
+/* C4 */
+var INFO={
+ merge:['Merge PR → main','Każdy merge to zdarzenie <code>push</code> na <code>refs/heads/main</code>, które tworzy nowy run CI. Dwa merge\'e w krótkim odstępie dają dwa runy.'],
+ run:['Run workflow „CI”','<code>.github/workflows/ci.yml</code>. Od #30 ma <code>concurrency</code> (L13–15): grupa <code>ci-&lt;ref&gt;</code>, kolejka na main, anulowanie na gałęziach.'],
+ fe:['Job frontend','<code>ci.yml:18</code>. Lint, format, typy, testy z coverage, build. Ok. 45–70 s.'],
+ be:['Job backend','<code>ci.yml:60</code>. Lint, format, typy, testy (Testcontainers), build. Ok. 70–115 s.'],
+ e2e:['Job e2e','<code>ci.yml:107</code>, <code>needs: [frontend, backend]</code>, przypięty do ubuntu-24.04. Ok. 2–3,5 min.'],
+ docker:['Job docker','<code>ci.yml:154</code>. metadata-action (L174, L183) generuje <code>:&lt;sha7&gt;</code> i <code>latest</code> (tylko domyślna gałąź). build-push-action pushuje tylko z main (L194, L202). To on pisze ruchomy tag.'],
+ ghcr:['GHCR','<code>ghcr.io/lukasbola/teamable-backend</code> i <code>-frontend</code>. Nadpisanie <code>latest</code> nie jest sprawdzane: wygrywa ostatni zapis.'],
+ readme:['README','<code>README.md:209</code>: obrazy z CI na main, tagowane SHA i <code>latest</code>. Czytelnik zakłada, że latest = najnowszy main.'],
+ smoke:['Lokalny smoke Etapu 5','Plan Etapu 5, L203: <code>FRONTEND_IMAGE=…:latest</code> („lokalnie etykieta wystarczy”). Tu stary <code>latest</code> by przeszkadzał.'],
+ deploy:['Wdrożenia Etapu 5','Plan L47: deploy zawsze po digeście z <code>needs.docker.outputs</code>, nigdy <code>latest</code>. Wyścig ich nie dotyczy.']
+};
+var nodes=document.querySelectorAll('.node');
+function pick(n){ for(var i=0;i<nodes.length;i++){ nodes[i].classList.remove('sel'); } n.classList.add('sel'); var d=INFO[n.getAttribute('data-n')]; document.getElementById('nodeInfo').innerHTML='<b>'+d[0]+'</b><br>'+d[1]; }
+for(var i=0;i<nodes.length;i++){ (function(n){ n.addEventListener('click', function(){ pick(n); }); n.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(n); } }); })(nodes[i]); }
+
+/* Simulator */
+var PRESETS={
+ incident:{name:'Incydent 2026-11-24',desc:'Prawdziwe czasy jobów: #22 (2a13cef) i #13 (628a71e), t=0 to 21:28:38. Tryb „Przed #30” odtwarza błąd.',runs:[
+  {id:'#22 2a13cef',ref:'main',c:1,a:0,t:319,d:183},{id:'#13 628a71e',ref:'main',c:2,a:35,t:295,d:145}]},
+ real:{name:'2026-11-29 po zmianie',desc:'Prawdziwe czasy: #63 (15a075d) i #62 (8635574), t=0 to 21:22:31. Po #30 run #62 czeka; bez #30 też byłby wyścig.',runs:[
+  {id:'#63 15a075d',ref:'main',c:1,a:0,t:239,d:93},{id:'#62 8635574',ref:'main',c:2,a:42,t:201,d:82}]},
+ normal:{name:'Jeden merge',desc:'Przypadek normalny: jeden run, brak konkurencji.',runs:[{id:'A',ref:'main',c:1,a:0,t:300,d:120}]},
+ three:{name:'3 merge\'e w trakcie',desc:'Przypadek brzegowy: B i C przychodzą, gdy A biegnie. queue: single anuluje B (brak :sha7 dla B).',runs:[
+  {id:'A',ref:'main',c:1,a:0,t:300,d:120},{id:'B',ref:'main',c:2,a:60,t:300,d:120},{id:'C',ref:'main',c:3,a:120,t:300,d:120}]},
+ branch:{name:'2 pushe na gałąź',desc:'Gałąź feat/x: drugi push anuluje trwający run. Gałęzie nie pushują do GHCR.',runs:[
+  {id:'X (1. push)',ref:'feat/x',c:1,a:0,t:300,d:120},{id:'Y (2. push)',ref:'feat/x',c:2,a:90,t:300,d:120}]},
+ rerun:{name:'Re-run starego runu',desc:'Regresja / ograniczenie: po A i B ktoś ręcznie uruchamia ponownie run A. Kolejka nie pomaga, bo grupa jest wolna.',runs:[
+  {id:'A',ref:'main',c:1,a:0,t:300,d:120},{id:'B',ref:'main',c:2,a:500,t:300,d:120},{id:'A (re-run)',ref:'main',c:1,a:1100,t:300,d:120}]},
+ jobrace:{name:'Szybsze testy nowszego',desc:'Wariant: nowszy run B kończy testy szybciej niż starszy A. Pokazuje, dlaczego concurrency tylko na jobie docker nie wystarcza.',runs:[
+  {id:'A',ref:'main',c:1,a:0,t:320,d:120},{id:'B',ref:'main',c:2,a:30,t:250,d:120}]},
+ fifo:{name:'FIFO niegwarantowane',desc:'Awaria / ryzyko z dokumentacji: run starszego commita A zaczyna czekać na grupę 5 s po B (opóźnienie po stronie GitHub).',runs:[
+  {id:'A',ref:'main',c:1,a:5,t:300,d:120},{id:'B',ref:'main',c:2,a:0,t:300,d:120}]}
+};
+var cur='incident', runs=[], sim=null, T=0;
+function clone(a){ return JSON.parse(JSON.stringify(a)); }
+function fmt(s){ s=Math.round(s); var m=Math.floor(s/60), r=s%60; return m+':'+(r<10?'0':'')+r; }
+
+function runGroup(items, cancelIP, queue){
+  items=items.slice().sort(function(x,y){ return x.enter-y.enter || x.idx-y.idx; });
+  var res={}, running=null, pending=[], i=0, ev=[];
+  function cancel(it,t,why){ res[it.idx].status='cancelled'; res[it.idx].cancelAt=t; ev.push([t,it.idx,'anulowany ('+why+')']); }
+  while(i<items.length || running){
+    var ne=i<items.length?items[i].enter:Infinity, nf=running?running.start+running.dur:Infinity;
+    if(nf<=ne){
+      res[running.idx].end=nf; res[running.idx].status='done'; running=null;
+      if(pending.length){ var p=pending.shift(); p.start=nf; res[p.idx].start=nf; running=p; ev.push([nf,p.idx,'opuszcza kolejkę, startuje']); }
+    } else {
+      var it=items[i++]; var r={idx:it.idx,dur:it.dur,start:null}; res[it.idx]={enter:ne,start:null,end:null,status:'pending',cancelAt:null};
+      if(!running){ r.start=ne; res[it.idx].start=ne; running=r; }
+      else if(cancelIP){ cancel(running,ne,'nowszy run w grupie'); for(var q=0;q<pending.length;q++){ cancel(pending[q],ne,'nowszy run w grupie'); } pending=[]; r.start=ne; res[it.idx].start=ne; running=r; }
+      else if(queue==='single'){ for(var q2=0;q2<pending.length;q2++){ cancel(pending[q2],ne,'zastąpiony w kolejce'); } pending=[r]; ev.push([ne,it.idx,'pending (grupa zajęta)']); }
+      else { if(pending.length>=100){ cancel(r,ne,'kolejka pełna'); } else { pending.push(r); ev.push([ne,it.idx,'pending (grupa zajęta)']); } }
+    }
+  }
+  return {res:res,ev:ev};
+}
+
+function simulate(rs, mode){
+  var out=rs.map(function(r,idx){ return {idx:idx,r:r,segs:[],status:'done',push:null,cancelAt:null}; });
+  var ev=[];
+  rs.forEach(function(r,idx){ ev.push([r.a,idx,'utworzony ('+r.ref+', commit #'+r.c+')']); });
+  var refs={}; rs.forEach(function(r,idx){ (refs[r.ref]=refs[r.ref]||[]).push(idx); });
+  Object.keys(refs).forEach(function(ref){
+    var ids=refs[ref], cip=(ref!=='main');
+    if(mode==='today'){
+      ids.forEach(function(i){ var r=rs[i]; out[i].segs=[['test',r.a,r.a+r.t],['dock',r.a+r.t,r.a+r.t+r.d]]; out[i].end=r.a+r.t+r.d; });
+    } else if(mode==='after'||mode==='max'){
+      var g=runGroup(ids.map(function(i){ return {idx:i,enter:rs[i].a,dur:rs[i].t+rs[i].d}; }), cip, mode==='max'?'max':'single');
+      ev=ev.concat(g.ev);
+      ids.forEach(function(i){ var r=rs[i], s=g.res[i];
+        if(s.start!==null && s.start>r.a){ out[i].segs.push(['pend',r.a,s.start]); }
+        if(s.status==='cancelled'){
+          out[i].status='cancelled'; out[i].cancelAt=s.cancelAt;
+          if(s.start!==null){ var te=Math.min(s.start+r.t,s.cancelAt); out[i].segs.push(['test',s.start,te]); if(s.cancelAt>s.start+r.t){ out[i].segs.push(['dock',s.start+r.t,s.cancelAt]); } }
+          else { out[i].segs.push(['pend',r.a,s.cancelAt]); }
+        } else { out[i].segs.push(['test',s.start,s.start+r.t]); out[i].segs.push(['dock',s.start+r.t,s.end]); out[i].end=s.end; }
+      });
+    } else if(mode==='job'){
+      var g2=runGroup(ids.map(function(i){ return {idx:i,enter:rs[i].a+rs[i].t,dur:rs[i].d}; }), cip, 'single');
+      ev=ev.concat(g2.ev);
+      ids.forEach(function(i){ var r=rs[i], s=g2.res[i]; out[i].segs.push(['test',r.a,r.a+r.t]);
+        if(s.start!==null && s.start>s.enter){ out[i].segs.push(['pend',s.enter,s.start]); }
+        if(s.status==='cancelled'){ out[i].status='cancelled'; out[i].cancelAt=s.cancelAt; if(s.start===null){ out[i].segs.push(['pend',s.enter,s.cancelAt]); } else { out[i].segs.push(['dock',s.start,s.cancelAt]); } }
+        else { out[i].segs.push(['dock',s.start,s.end]); out[i].end=s.end; }
+      });
+    }
+  });
+  var pushes=[];
+  out.forEach(function(o){ if(o.status==='done'){ ev.push([o.end,o.idx,'koniec runu']); if(o.r.ref==='main'){ o.push=o.end; pushes.push({t:o.end,idx:o.idx,c:o.r.c}); ev.push([o.end,o.idx,'push :sha7 i :latest → commit #'+o.r.c]); } } });
+  pushes.sort(function(x,y){ return x.t-y.t || x.idx-y.idx; });
+  ev.sort(function(x,y){ return x[0]-y[0] || x[1]-y[1]; });
+  var maxT=0; out.forEach(function(o){ o.segs.forEach(function(s){ if(s[2]>maxT){ maxT=s[2]; } }); });
+  return {out:out,ev:ev,pushes:pushes,maxT:maxT};
+}
+
+function verdict(s, rs){
+  var main=rs.filter(function(r){ return r.ref==='main'; });
+  var cancelled=s.out.filter(function(o){ return o.status==='cancelled'; }).map(function(o){ return o.r.id; });
+  if(!main.length){ return {code:'info',text:'Gałąź: brak pushu do GHCR. Anulowane runy: '+(cancelled.length?cancelled.join(', '):'brak')+'.'}; }
+  var newest=0; main.forEach(function(r){ if(r.c>newest){ newest=r.c; } });
+  var last=s.pushes.length?s.pushes[s.pushes.length-1]:null;
+  var have={}; s.pushes.forEach(function(p){ have[p.c]=1; });
+  var missing=[]; main.forEach(function(r){ if(!have[r.c] && missing.indexOf(r.c)<0){ missing.push(r.c); } });
+  var miss=missing.length?' Commity bez obrazu :sha7: #'+missing.join(', #')+'.':' Każdy commit ma obraz :sha7.';
+  if(last && last.c===newest){ return {code:'ok',text:'✓ latest = najnowszy commit (#'+newest+').'+miss}; }
+  return {code:'fail',text:'✗ latest = commit #'+(last?last.c:'—')+', a najnowszy to #'+newest+'.'+miss};
+}
+
+var COL={test:'var(--test)',dock:'var(--dock)',pend:'var(--pend)'};
+function draw(){
+  var rs=runs, s=sim, W=860, L=150, rowH=34, H=40+rs.length*rowH+30, sc=(W-L-20)/(s.maxT*1.05||1);
+  var g='';
+  for(var k=0;k<=5;k++){ var tt=s.maxT*1.05*k/5; var x=L+tt*sc; g+='<line x1="'+x+'" y1="20" x2="'+x+'" y2="'+(H-25)+'" stroke="var(--border)"/><text class="sm" x="'+(x-10)+'" y="14">'+fmt(tt)+'</text>'; }
+  s.out.forEach(function(o,i){ var y=30+i*rowH;
+    g+='<text x="6" y="'+(y+16)+'">'+o.r.id+'</text>';
+    o.segs.forEach(function(sg){ var w=Math.max(1,(sg[2]-sg[1])*sc);
+      g+='<rect x="'+(L+sg[1]*sc)+'" y="'+(y+2)+'" width="'+w+'" height="20" fill="'+COL[sg[0]]+'"'+(sg[0]==='pend'?' opacity=".45"':' opacity=".85"')+'/>'; });
+    if(o.status==='cancelled'){ var cx=L+o.cancelAt*sc; g+='<text x="'+(cx+3)+'" y="'+(y+17)+'" style="fill:var(--rm);font-weight:700">✗ anulowany</text>'; }
+    if(o.push!==null){ var px=L+o.push*sc; g+='<circle cx="'+px+'" cy="'+(y+12)+'" r="5" fill="var(--ok)"/>'; }
+  });
+  var cxT=L+T*sc; g+='<line id="cursor" x1="'+cxT+'" y1="20" x2="'+cxT+'" y2="'+(H-25)+'" stroke="var(--accent)" stroke-width="2"/>';
+  var ly=H-12; g+='<rect x="'+L+'" y="'+(ly-9)+'" width="10" height="10" fill="var(--test)"/><text class="sm" x="'+(L+14)+'" y="'+ly+'">testy</text>'+
+    '<rect x="'+(L+70)+'" y="'+(ly-9)+'" width="10" height="10" fill="var(--dock)"/><text class="sm" x="'+(L+84)+'" y="'+ly+'">docker</text>'+
+    '<rect x="'+(L+150)+'" y="'+(ly-9)+'" width="10" height="10" fill="var(--pend)" opacity=".45"/><text class="sm" x="'+(L+164)+'" y="'+ly+'">pending</text>'+
+    '<circle cx="'+(L+240)+'" cy="'+(ly-4)+'" r="5" fill="var(--ok)"/><text class="sm" x="'+(L+250)+'" y="'+ly+'">push :latest</text>';
+  var svg=document.getElementById('gantt'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.innerHTML=g;
+}
+
+function stateAt(o,t){
+  if(t<o.r.a){ return 'jeszcze nie utworzony'; }
+  if(o.status==='cancelled' && t>=o.cancelAt){ return '<span class="bad">anulowany</span>'; }
+  if(o.end!==undefined && t>=o.end){ return '<span class="ok">zakończony</span>'; }
+  for(var i=0;i<o.segs.length;i++){ var sg=o.segs[i]; if(t>=sg[1] && t<sg[2]){ return sg[0]==='pend'?'<span class="warn">pending</span>':(sg[0]==='test'?'testy':'docker'); } }
+  return 'czeka';
+}
+function updateT(){
+  var s=sim; document.getElementById('tNow').textContent=fmt(T);
+  var cursor=document.getElementById('cursor'); if(cursor){ var W=860,L=150,sc=(W-L-20)/(s.maxT*1.05||1),x=L+T*sc; cursor.setAttribute('x1',x); cursor.setAttribute('x2',x); }
+  var latest=null, tags=[];
+  s.pushes.forEach(function(p){ if(p.t<=T){ latest=p; if(tags.indexOf(p.c)<0){ tags.push(p.c); } } });
+  var reg='<span class="tag latest">:latest → '+(latest?'commit #'+latest.c+' ('+runs[latest.idx].id+')':'(bez zmian)')+'</span>';
+  tags.forEach(function(c){ reg+='<span class="tag">:sha7 commit #'+c+'</span>'; });
+  document.getElementById('registry').innerHTML=reg;
+  document.getElementById('states').innerHTML=s.out.map(function(o){ return '<div>'+o.r.id+': '+stateAt(o,T)+'</div>'; }).join('');
+  document.getElementById('simLog').innerHTML=s.ev.map(function(e){ return '<div class="'+(e[0]>T?'future':'')+'">'+fmt(e[0])+'  '+runs[e[1]].id+': '+e[2]+'</div>'; }).join('');
+  var v=verdict(s,runs), el=document.getElementById('verdict');
+  el.className='v-'+v.code; el.setAttribute('data-code',v.code); el.textContent=(T>=s.maxT?'Werdykt: ':'Werdykt (na końcu symulacji): ')+v.text;
+}
+function recompute(keepT){
+  sim=simulate(runs, document.getElementById('mode').value);
+  var sl=document.getElementById('scrub'); sl.max=Math.ceil(sim.maxT); if(!keepT){ T=sim.maxT; } if(T>sim.maxT){ T=sim.maxT; } sl.value=T;
+  draw(); updateT();
+}
+function renderTable(){
+  var tb=document.querySelector('#runsTbl tbody'); tb.innerHTML='';
+  runs.forEach(function(r,i){ var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+r.id+'</td><td>'+r.ref+'</td><td>'+r.c+'</td>'+
+      ['a','t','d'].map(function(f){ return '<td><input type="number" min="0" step="1" data-i="'+i+'" data-f="'+f+'" value="'+r[f]+'" aria-label="'+r.id+' '+f+'"></td>'; }).join('');
+    tb.appendChild(tr); });
+  var ins=tb.querySelectorAll('input');
+  for(var j=0;j<ins.length;j++){ ins[j].addEventListener('input', function(){ var v=parseFloat(this.value); if(isNaN(v)||v<0){ return; } if(this.getAttribute('data-f')!=='a' && v<1){ v=1; } runs[+this.getAttribute('data-i')][this.getAttribute('data-f')]=v; recompute(false); }); }
+}
+function loadPreset(key){
+  cur=key; runs=clone(PRESETS[key].runs);
+  document.getElementById('presetDesc').textContent=PRESETS[key].desc;
+  var bs=document.querySelectorAll('#presets button'); for(var i=0;i<bs.length;i++){ bs[i].classList.toggle('on', bs[i].getAttribute('data-p')===key); bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-p')===key); }
+  renderTable(); recompute(false);
+}
+var pc=document.getElementById('presets');
+Object.keys(PRESETS).forEach(function(k){ var b=document.createElement('button'); b.textContent=PRESETS[k].name; b.setAttribute('data-p',k); b.onclick=function(){ loadPreset(k); }; pc.appendChild(b); });
+document.getElementById('mode').onchange=function(){ recompute(false); };
+document.getElementById('scrub').oninput=function(){ T=+this.value; updateT(); };
+document.getElementById('btnStep').onclick=function(){ var nx=null; for(var i=0;i<sim.ev.length;i++){ if(sim.ev[i][0]>T){ nx=sim.ev[i][0]; break; } } if(nx===null){ T=0; } else { T=nx; } document.getElementById('scrub').value=T; updateT(); };
+document.getElementById('btnEnd').onclick=function(){ T=sim.maxT; document.getElementById('scrub').value=T; updateT(); };
+window.__sim={load:loadPreset,result:function(){ return verdict(sim,runs); },sim:function(){ return sim; }};
+loadPreset('incident');
+
+/* Quiz */
+var Q=[
+ ['Przewidywanie','Po #30: dwa merge\'e na main w odstępie 30 s. Kiedy startują joby drugiego runu?','Dopiero po zakończeniu całego pierwszego runu. Na main <code>cancel-in-progress</code> = false, więc pierwszy nie jest anulowany, a drugi jest <code>pending</code>. Tak było 2026-11-29: #62 utworzony 21:23:13, joby od 21:28:06.'],
+ ['Przyczyna','Dlaczego <code>needs: [frontend, backend, e2e]</code> w jobie docker nie zapobiegło wyścigowi?','<code>needs</code> porządkuje joby wewnątrz jednego runu. Wyścig był między dwoma runami, a o nich <code>needs</code> nic nie wie.'],
+ ['Kompromis','Ile kosztuje kolejka i kto płaci?','Czas: drugi merge dostaje obraz po ok. 9–10 min zamiast 5–6 (21:23:13 → 21:32:50). Płaci tylko seria szybkich merge\'y. Minuty runnerów się nie zmieniają (mniej nawet przy anulowaniu).'],
+ ['Przypadek brzegowy','Trzy merge\'e A, B, C podczas trwania runu A. Co z B?','B jest pending, a gdy przychodzi C, B jest anulowany (queue: single). C startuje po A. Commit B nie ma obrazu <code>:sha7</code>, a <code>latest</code> = C jest poprawny.'],
+ ['Alternatywa','Dlaczego nie wystarczy <code>concurrency</code> tylko na jobie <code>docker</code>?','Kolejność wejścia do grupy zależy wtedy od tego, kto szybciej skończy testy. W incydencie akurat by zadziałało (#22 wszedł po 319 s, #13 po 330 s), ale 2026-11-29 odstęp wynosił tylko 4 s. Wystarczy, że nowszy run ma szybsze testy (cache, mniej zmian), a wejdzie do grupy pierwszy i starszy pushuje ostatni. Sprawdź preset „Szybsze testy nowszego” w trybie „tylko na jobie docker”.'],
+ ['Granice','Dlaczego „Re-run” starego runu nadal cofa <code>latest</code>?','Re-run tworzy nowe wykonanie, które wchodzi do wolnej grupy, przechodzi job docker i pushuje <code>latest</code> ze swojego (starego) SHA. Kolejka porządkuje runy w czasie, ale nie sprawdza, czy commit jest najnowszy.'],
+ ['Granice','Czy dokumentacja gwarantuje kolejność FIFO wg utworzenia runów?','Nie. FIFO liczy się od chwili, gdy run zaczął czekać na grupę, i „ordering is not guaranteed”. Przy merge\'ach co kilka sekund teoretycznie starszy run może wejść później. Strażnik HEAD (D4) zamyka tę lukę.'],
+ ['Weryfikacja','Jak sprawdzić kryterium 3 bez Actions UI?','<code>docker buildx imagetools inspect ghcr.io/lukasbola/teamable-backend:latest --format \'{{json .Image.Config.Labels}}\'</code> i porównać <code>org.opencontainers.image.revision</code> z <code>git rev-parse origin/main</code> (tak samo dla frontendu).'],
+ ['Przypadek brzegowy','Push na gałąź PR wywołuje runy <code>push</code> i <code>pull_request</code>. Czy anulują się nawzajem?','Nie. Mają różne <code>github.ref</code> (<code>refs/heads/feat/x</code> vs <code>refs/pull/N/merge</code>), więc trafiają do różnych grup. Anulowanie działa w obrębie każdej z nich osobno.']
+];
+var qz=document.getElementById('quiz');
+Q.forEach(function(q,i){ var d=document.createElement('div'); d.className='card'; d.style.marginBottom='10px';
+  d.innerHTML='<p><b>'+(i+1)+'. ['+q[0]+']</b> '+q[1]+'</p><textarea aria-label="Twoja odpowiedź na pytanie '+(i+1)+'"></textarea><button class="reveal">Pokaż odpowiedź</button><div class="ans" aria-live="polite">'+q[2]+'</div>';
+  qz.appendChild(d); });
+var rv=document.querySelectorAll('.reveal');
+for(var r=0;r<rv.length;r++){ rv[r].addEventListener('click', function(){ var a=this.nextElementSibling; var sh=a.classList.toggle('show'); this.textContent=sh?'Ukryj':'Pokaż odpowiedź'; }); }
+})();
+</script>
+</body>
+</html>
