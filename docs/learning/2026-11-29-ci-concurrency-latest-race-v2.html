@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CI concurrency: wyścig o :latest (issue #30)</title><style>
+:root{--bg:#0e1117;--panel:#151a22;--panel2:#1b2230;--line:#2a3343;--text:#d9dee7;--muted:#8d98a8;--accent:#6cb6ff;--ok:#3fb950;--okbg:rgba(63,185,80,.12);--mod:#d29922;--bad:#f85149;--badbg:rgba(248,81,73,.12);--risk:#e3803a;--inf:#b392f0;--asm:#9aa4b2;--open:#58a6ff;--ver:#2ec4b6;--code:#0b0f15;--hatch:#3b4558}
+[data-theme=light]{--bg:#f7f8fa;--panel:#ffffff;--panel2:#f0f3f7;--line:#d5dbe3;--text:#1d2430;--muted:#5a6575;--accent:#0b62c4;--ok:#1a7f37;--okbg:rgba(26,127,55,.10);--mod:#9a6700;--bad:#cf222e;--badbg:rgba(207,34,46,.08);--risk:#bc4c00;--inf:#7c4dcc;--asm:#57606a;--open:#0969da;--ver:#0f8a7e;--code:#f3f5f8;--hatch:#c3ccd8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+code,pre,.mono,.eyebrow,.chip,.ev,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.88em;background:var(--panel2);padding:.05em .35em;border-radius:4px}
+#progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);width:0;z-index:50}
+aside{position:fixed;top:0;left:0;bottom:0;width:270px;background:var(--panel);border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;z-index:40}
+aside h1{font-size:15px;margin:0 0 4px}aside .sub{font-size:12px;color:var(--muted);margin-bottom:14px}
+nav a{display:block;color:var(--muted);text-decoration:none;font-size:13.5px;padding:4px 8px;border-radius:6px;border-left:2px solid transparent}
+nav a:hover{color:var(--text);background:var(--panel2)}nav a.active{color:var(--text);border-left-color:var(--accent);background:var(--panel2)}
+nav a span{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent);margin-right:6px}
+.legend{margin-top:16px;font-size:12px;color:var(--muted)}.legend div{margin:3px 0}
+#themeBtn,#menuBtn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:13px}
+#menuBtn{display:none;position:fixed;top:10px;right:10px;z-index:60}
+main{margin-left:270px;padding:28px 40px 80px;max-width:1010px}
+.chap{padding:34px 0 26px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+h2{font-size:26px;line-height:1.25;margin:6px 0 8px}h3{font-size:18px;margin:22px 0 8px}
+.lead{color:var(--muted);font-size:17px;margin:0 0 16px}
+.rows{display:grid;gap:6px;margin:10px 0}.row{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.row>b:first-child{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--accent);margin-right:6px}
+.chip{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);white-space:nowrap}
+.chip.add{color:var(--ok);border-color:var(--ok)}.chip.mod{color:var(--mod);border-color:var(--mod)}.chip.del{color:var(--bad);border-color:var(--bad)}
+.ev{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:9px;margin-left:4px;vertical-align:1px;border:1px solid currentColor;white-space:nowrap}
+.ev-ver{color:var(--ver)}.ev-pro{color:var(--ok)}.ev-inf{color:var(--inf)}.ev-asm{color:var(--asm)}.ev-open{color:var(--open)}.ev-risk{color:var(--risk)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h4{margin:0 0 6px;font-size:14px}.card ul{margin:0;padding-left:18px}.card li{margin:3px 0}
+.card.good{border-color:var(--ok);background:var(--okbg)}.card.bad{border-color:var(--bad);background:var(--badbg)}
+.callout{border-left:3px solid var(--accent);background:var(--panel);padding:9px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.callout b.t{display:block;font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.callout.warn{border-left-color:var(--risk)}.callout.warn b.t{color:var(--risk)}.callout.root{border-left-color:var(--bad)}.callout.root b.t{color:var(--bad)}
+.callout.think{border-left-color:var(--inf)}.callout.think b.t{color:var(--inf)}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre .add{color:var(--ok)}pre .del{color:var(--bad)}pre .cm{color:var(--muted)}pre .hl{background:rgba(210,153,34,.16);display:inline-block;width:100%}
+.cap{font-size:12.5px;color:var(--muted);margin:-4px 0 12px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--panel2);font-weight:600}tr.chosen td{background:var(--okbg)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 12px}
+details summary{cursor:pointer;padding:9px 0;font-weight:600}details[open]{padding-bottom:10px}
+.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.grid6 div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.grid6 b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--accent)}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+svg text{fill:var(--text);font-family:ui-monospace,Menlo,monospace}svg .muted{fill:var(--muted)}
+.node rect{fill:var(--panel2);stroke:var(--line);stroke-width:1.5;rx:8}.node{cursor:pointer;outline:none}
+.node:hover rect,.node:focus rect{stroke:var(--accent);stroke-width:2.5}.node.sel rect{stroke:var(--accent);fill:var(--panel)}
+.node.warn rect{stroke:var(--mod)}.node.new rect{stroke:var(--ok);stroke-dasharray:5 3}
+.edge{stroke:var(--muted);stroke-width:1.5;fill:none}
+#nodePanel{margin-top:8px;min-height:62px}
+.hint{font-size:13px;color:var(--muted);margin:6px 0}.hint b{color:var(--text)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0}
+.seg button{background:var(--panel);color:var(--text);border:0;border-right:1px solid var(--line);padding:6px 11px;cursor:pointer;font-size:13px}
+.seg button:last-child{border-right:0}.seg button[aria-pressed=true]{background:var(--accent);color:#06121f;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}.ctl label{font-size:13px;color:var(--muted)}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px}
+#simTable input{width:100%;background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:3px 5px;font:13px ui-monospace,Menlo,monospace}
+#simTable td{padding:3px 5px}#simTable th{font-size:12px}
+.gantt{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;margin:8px 0}
+.bar-run{fill:var(--accent);opacity:.75}.bar-dock{fill:var(--mod);opacity:.9}.bar-cancel{fill:var(--bad);opacity:.45}
+.dot-ok{fill:var(--ok)}.dot-bad{fill:var(--bad)}.dot-skip{fill:none;stroke:var(--muted);stroke-width:2}
+.status{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px}.st b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.st.latest{border-color:var(--accent)}.st.okst{border-color:var(--ok)}.st.badst{border-color:var(--bad);background:var(--badbg)}
+.verdict{font-weight:600;padding:8px 12px;border-radius:8px;margin:8px 0}.verdict.ok{background:var(--okbg);color:var(--ok)}.verdict.bad{background:var(--badbg);color:var(--bad)}
+#simLog td{font-size:13px;padding:3px 8px}#simLog tr.future td{opacity:.4}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.steps{list-style:none;padding:0;margin:10px 0;counter-reset:s}.steps li{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:6px 0}
+.steps .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#06121f;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.steps .tx{flex:1}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:8px 0}.q .cat{font:11px ui-monospace,Menlo,monospace;color:var(--inf);text-transform:uppercase;letter-spacing:.06em}
+.q .ans{display:none;margin-top:6px;color:var(--muted)}.q.open .ans{display:block}
+textarea{width:100%;min-height:80px;background:var(--code);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:14px system-ui}
+.chips span{margin:3px 4px 3px 0}
+footer{color:var(--muted);font-size:13px;padding:24px 0}
+@media (max-width:900px){aside{transform:translateX(-100%);transition:transform .2s}aside.open{transform:none}#menuBtn{display:block}main{margin-left:0;padding:20px 16px 60px}.cards,.grid6{grid-template-columns:1fr}}
+</style></head><body>
+<div id="progress"></div><button id="menuBtn" aria-expanded="false" aria-controls="side">☰ Menu</button>
+<aside id="side"><h1>Wyścig o <code>:latest</code></h1><div class="sub">issue #30 · teamable · 2026-11-29</div>
+<nav aria-label="Rozdziały">
+<a href="#c1"><span>01</span>BLUF</a><a href="#c2"><span>02</span>Pojęcia</a><a href="#c3"><span>03</span>Obecny system</a><a href="#c4"><span>04</span>Przyczyna</a><a href="#c5"><span>05</span>Rozwiązanie</a><a href="#c6"><span>06</span>Przed i po</a><a href="#c7"><span>07</span>Symulator</a><a href="#c8"><span>08</span>Decyzje</a><a href="#c9"><span>09</span>Plan</a><a href="#c10"><span>10</span>Weryfikacja</a><a href="#c11"><span>11</span>Sprawdź się</a><a href="#c12"><span>12</span>Model mentalny</a></nav>
+<div class="legend"><b>Etykiety dowodów</b>
+<div><span class="ev ev-ver">verified</span> sprawdzone w tej sesji</div><div><span class="ev ev-pro">proposed</span> po zmianie</div><div><span class="ev ev-inf">inference</span> wniosek</div><div><span class="ev ev-asm">assumption</span> niesprawdzone</div><div><span class="ev ev-open">open</span> do decyzji</div><div><span class="ev ev-risk">risk</span> ryzyko</div></div>
+<p><button id="themeBtn">☀ / ☾ motyw</button></p></aside>
+<main>
+<section class="chap" id="c1">
+<div class="eyebrow">ROZDZIAŁ 1 · BLUF</div>
+<h2>Trzy linijki YAML, żeby <code>:latest</code> znów znaczył „najnowszy”</h2>
+<p class="lead">Bez <code>concurrency</code> dwa merge'e na <code>main</code> budowały obrazy równolegle, a <code>:latest</code> dostawał ten przebieg, który skończył później. Kolejka per ref usuwa ten wyścig.</p>
+<div class="rows">
+<div class="row"><b>Problem:</b> <code>:latest</code> w GHCR wskazywał starszy commit niż HEAD <code>main</code> (24.11; według czasów jobów także 28.11). <span class="ev ev-ver">verified</span><span class="ev ev-inf">inference</span></div>
+<div class="row"><b>Przyczyna:</b> przebiegi na <code>main</code> biegły równolegle, a tag dostaje ostatni push, nie najnowszy commit. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>Rozwiązanie:</b> <code>concurrency</code> z grupą <code>ci-&lt;ref&gt;</code>: kolejka na <code>main</code>, anulowanie gdzie indziej. Wdrożone w <code>e745ea6</code>, PR #63. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>Przy okazji:</b> w planie Etapu 5 Task 4 przestaje zależeć od #30. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>Zapamiętaj:</b> kolejka porządkuje według chwili zgłoszenia, nie commita; „Re-run” starego przebiegu nadal cofa <code>:latest</code>. <span class="ev ev-ver">verified</span><span class="ev ev-risk">risk</span></div>
+</div>
+<div class="cards">
+<div class="card good"><h4>Co się zmieni</h4><ul>
+<li><span class="chip add">+6 linii</span> <code>ci.yml:11-15</code>: blok <code>concurrency</code></li>
+<li><span class="chip mod">main</span> drugi przebieg czeka; środkowe oczekujące są anulowane</li>
+<li><span class="chip mod">gałęzie, PR</span> nowy push anuluje trwający przebieg</li>
+<li><span class="chip mod">plan</span> Etap 5: #30 zalecane, nie blokujące</li></ul></div>
+<div class="card"><h4>Co bez zmian</h4><ul>
+<li>joby i ich zależności: frontend, backend → e2e → docker</li>
+<li>tagi <code>:&lt;sha7&gt;</code> i <code>:latest</code> tylko z <code>main</code>; na PR build bez push</li>
+<li>osobne przebiegi <code>push</code> i <code>pull_request</code> tej samej gałęzi</li>
+<li>wdrożenia Etapu 5 po digeście, nie po tagu</li></ul></div>
+</div>
+<div class="callout"><b class="t">Stan na 2026-11-29</b>Zmiana jest już na <code>main</code> (merge PR #63 o 21:22:28 UTC, issue zamknięte). Ta prezentacja uczy mechanizmu i pokazuje, czego jeszcze nie sprawdzono. Wszystkie czasy w UTC. <span class="ev ev-ver">verified</span></div>
+</section>
+
+<section class="chap" id="c2">
+<div class="eyebrow">ROZDZIAŁ 2 · POJĘCIA</div>
+<h2>Drukarnia z jedną maszyną, jedną tacą i jedną witryną</h2>
+<p class="lead">Jedna analogia, pięć pojęć.</p>
+<div class="callout"><b class="t">Analogia przewodnia</b>Drukarnia gazety. Zlecenie druku to przebieg CI, wydanie to commit. <b>Maszyna</b> drukuje jedno zlecenie naraz (przebieg w toku). Na <b>tacy</b> leży najwyżej jedno następne zlecenie (oczekujący). <b>Witryna</b> kiosku pokazuje „dzisiejsze wydanie” (<code>:latest</code>), a <b>archiwum</b> trzyma każde wydanie pod numerem (<code>:&lt;sha7&gt;</code>).</div>
+<details open><summary>1. Tag to ramka w witrynie, nie gazeta</summary><div class="rows">
+<div class="row"><b>ELI5:</b> w witrynie wisi to, co ktoś powiesił ostatni.</div>
+<div class="row"><b>Technicznie:</b> tag w rejestrze to przesuwalna nazwa wskazująca digest; push z tym samym tagiem nadpisuje wskaźnik bez porównywania commitów. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>U nas:</b> <code>type=sha</code> i <code>type=raw,value=latest,enable={{is_default_branch}}</code> <span class="chip">ci.yml:172-188</span></div>
+<div class="row"><b>Granica analogii:</b> gazeta ma datę na okładce; obraz ma label <code>revision</code>, ale nikt go nie sprawdza przed nadpisaniem.</div></div></details>
+<details open><summary>2. Grupa concurrency: jedna maszyna na redakcję</summary><div class="rows">
+<div class="row"><b>ELI5:</b> każda redakcja (ref) ma swoją maszynę; dwie redakcje drukują równolegle.</div>
+<div class="row"><b>Technicznie:</b> w grupie biegnie najwyżej jeden przebieg; nazwa bez rozróżniania wielkości liter, wspólna dla całego repo. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>U nas:</b> <code>group: ci-${{ github.ref }}</code> <span class="chip">ci.yml:14</span></div></div></details>
+<details open><summary>3. Taca na jedno zlecenie (queue: single)</summary><div class="rows">
+<div class="row"><b>ELI5:</b> nowe zlecenie zrzuca z tacy starsze do kosza.</div>
+<div class="row"><b>Technicznie:</b> domyślnie czeka najwyżej jeden przebieg; nowy oczekujący anuluje poprzedniego. <code>queue: max</code> mieści do 100. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>U nas:</b> brak <code>queue</code>, czyli <code>single</code>.</div>
+<div class="row"><b>Granica analogii:</b> kolejność według chwili zgłoszenia, przy prawie jednoczesnych zdarzeniach niegwarantowana. <span class="ev ev-ver">verified</span><span class="ev ev-risk">risk</span></div></div></details>
+<details open><summary>4. cancel-in-progress: zatrzymaj maszynę</summary><div class="rows">
+<div class="row"><b>ELI5:</b> nowe zlecenie zatrzymuje druk i wyrzuca niedokończone wydanie.</div>
+<div class="row"><b>Technicznie:</b> <code>true</code> anuluje także przebieg w toku; wartość może być wyrażeniem. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>U nas:</b> <code>${{ github.ref != 'refs/heads/main' }}</code> <span class="chip">ci.yml:15</span></div></div></details>
+<details open><summary>5. github.ref: adres redakcji na zleceniu</summary><div class="rows">
+<div class="row"><b>ELI5:</b> to samo zlecenie z dwóch okienek trafia do dwóch redakcji.</div>
+<div class="row"><b>Technicznie:</b> <code>push</code> daje <code>refs/heads/&lt;gałąź&gt;</code>, <code>pull_request</code> daje <code>refs/pull/&lt;n&gt;/merge</code>, a tag daje <code>refs/tags/&lt;tag&gt;</code>. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>U nas:</b> push i PR tej samej gałęzi trafiają do dwóch grup, więc biegną oba, jak dotąd.</div></div></details>
+</section>
+
+<section class="chap" id="c3">
+<div class="eyebrow">ROZDZIAŁ 3 · OBECNY SYSTEM</div>
+<h2>Od merge'a do obrazu w GHCR: cztery joby, dwa tagi</h2>
+<p class="lead">Kliknij węzeł albo przejdź Tabem i naciśnij Enter. ⚠ oznacza miejsce wyścigu.</p>
+<div class="diagram"><svg viewBox="0 0 900 250" width="100%" role="img" aria-label="Diagram przepływu CI: merge, concurrency, joby frontend i backend, e2e, docker, GHCR, odbiorcy :latest">
+<path class="edge" d="M150 125 H185"/><path class="edge" d="M300 125 C320 125 320 70 340 70"/><path class="edge" d="M300 125 C320 125 320 180 340 180"/>
+<path class="edge" d="M450 70 C470 70 470 125 490 125"/><path class="edge" d="M450 180 C470 180 470 125 490 125"/><path class="edge" d="M590 125 H620"/><path class="edge" d="M730 125 H745"/><path class="edge" d="M820 150 V185"/>
+<g class="node" data-id="merge" tabindex="0" role="button" aria-label="Merge PR do main"><rect x="10" y="100" width="140" height="50"/><text x="80" y="122" font-size="12" text-anchor="middle">merge → push</text><text x="80" y="139" font-size="11" text-anchor="middle" class="muted">refs/heads/main</text></g>
+<g class="node new" data-id="conc" tabindex="0" role="button" aria-label="concurrency, nowe"><rect x="185" y="100" width="115" height="50"/><text x="242" y="122" font-size="12" text-anchor="middle">concurrency</text><text x="242" y="139" font-size="11" text-anchor="middle" class="muted">ci-&lt;ref&gt; (nowe)</text></g>
+<g class="node" data-id="fe" tabindex="0" role="button" aria-label="job frontend"><rect x="340" y="45" width="110" height="50"/><text x="395" y="74" font-size="12" text-anchor="middle">frontend</text></g>
+<g class="node" data-id="be" tabindex="0" role="button" aria-label="job backend"><rect x="340" y="155" width="110" height="50"/><text x="395" y="184" font-size="12" text-anchor="middle">backend</text></g>
+<g class="node" data-id="e2e" tabindex="0" role="button" aria-label="job e2e"><rect x="490" y="100" width="100" height="50"/><text x="540" y="129" font-size="12" text-anchor="middle">e2e</text></g>
+<g class="node warn" data-id="docker" tabindex="0" role="button" aria-label="job docker, miejsce wyścigu"><rect x="620" y="100" width="110" height="50"/><text x="675" y="122" font-size="12" text-anchor="middle">docker ⚠</text><text x="675" y="139" font-size="11" text-anchor="middle" class="muted">:sha7 :latest</text></g>
+<g class="node warn" data-id="ghcr" tabindex="0" role="button" aria-label="GHCR latest, miejsce wyścigu"><rect x="745" y="100" width="145" height="50"/><text x="817" y="122" font-size="12" text-anchor="middle">GHCR ⚠</text><text x="817" y="139" font-size="11" text-anchor="middle" class="muted">backend, frontend</text></g>
+<g class="node" data-id="readers" tabindex="0" role="button" aria-label="Kto czyta latest"><rect x="745" y="185" width="145" height="50"/><text x="817" y="214" font-size="12" text-anchor="middle">kto czyta :latest</text></g>
+</svg><div id="nodePanel" aria-live="polite"><div class="hint">Wybierz węzeł, żeby zobaczyć odpowiedzialność i <code>plik:linie</code>.</div></div></div>
+<pre><span class="cm"># ci.yml:177-179 i 194 (fragment, backend; frontend analogicznie)</span>
+tags: |
+  type=sha,prefix=                               <span class="cm"># :628a71e, unikalny per commit</span>
+<span class="hl">  type=raw,value=latest,enable={{is_default_branch}}  <span class="cm"># jeden wspólny wskaźnik</span></span>
+push: ${{ github.ref == 'refs/heads/main' }}         <span class="cm"># PR: tylko build</span></pre>
+<p class="cap">Dwa tagi z jednego builda: archiwum (<code>:sha7</code>) i witryna (<code>:latest</code>).</p>
+<table><tr><th>zdarzenie</th><th>push do GHCR</th><th>tagi</th><th>kto czyta</th></tr>
+<tr><td>merge do <code>main</code></td><td>tak</td><td><code>:sha7</code>, <code>:latest</code></td><td>README:209, smoke Etapu 5 (<code>:latest</code>), deploy (digest)</td></tr>
+<tr><td>push na gałąź</td><td>nie</td><td>brak</td><td>tylko wynik CI</td></tr>
+<tr><td>pull_request</td><td>nie</td><td>brak</td><td>status checks PR</td></tr></table>
+</section>
+
+<section class="chap" id="c4">
+<div class="eyebrow">ROZDZIAŁ 4 · ANALIZA PRZYCZYNY</div>
+<h2>24 listopada: starszy commit wygrywa o 28 sekund</h2>
+<p class="lead">Dwa merge'e w odstępie 35 s, dwie maszyny drukują naraz, a w witrynie ląduje wydanie starsze.</p>
+<div class="cards"><div class="card good"><h4>Oczekiwane</h4><code>:latest</code> = <code>628a71e</code> (#13, HEAD <code>main</code>)</div><div class="card bad"><h4>Faktycznie</h4><code>:latest</code> = <code>2a13cef</code> (#22, starszy) w backendzie i frontendzie <span class="ev ev-ver">verified</span></div></div>
+<svg viewBox="0 0 900 190" width="100%" role="img" aria-label="Oś czasu 24.11 od 21:28 do 21:38: przebieg #22 od 21:28:38 do 21:37:00, przebieg #13 od 21:29:13 do 21:36:33; ostatnie pushe :latest z #22">
+<g font-size="11"><line x1="90" y1="160" x2="880" y2="160" stroke="var(--line)"/>
+<text x="90" y="178" class="muted">21:28</text><text x="248" y="178" class="muted">21:30</text><text x="406" y="178" class="muted">21:32</text><text x="564" y="178" class="muted">21:34</text><text x="722" y="178" class="muted">21:36</text><text x="860" y="178" class="muted">21:38</text>
+<text x="4" y="52">#22 2a13cef</text><rect x="140" y="38" width="662" height="20" class="bar-run"/><rect x="560" y="38" width="242" height="20" class="bar-dock"/>
+<text x="4" y="112">#13 628a71e</text><rect x="186" y="98" width="580" height="20" class="bar-run"/><rect x="575" y="98" width="191" height="20" class="bar-dock"/>
+<circle cx="672" cy="108" r="5" class="dot-ok"/><circle cx="682" cy="48" r="5" class="dot-bad"/><circle cx="754" cy="108" r="5" class="dot-ok"/><circle cx="790" cy="48" r="5" class="dot-bad"/>
+<text x="560" y="137">backend 21:35:22</text><text x="590" y="30">backend 21:35:30</text><text x="700" y="137">frontend 21:36:24</text><text x="640" y="78">frontend 21:36:52 ← :latest</text></g></svg>
+<p class="cap">Czasy pushy z issue #30, granice jobów z CI (runy 45491475340, 45491568676); żółty odcinek to job <code>docker</code>.</p>
+<div class="rows">
+<div class="row"><b>Why 1:</b> <code>:latest</code> = <code>2a13cef</code>, <b>bo</b> ostatni push tego tagu przyszedł z przebiegu #22.</div>
+<div class="row"><b>Why 2:</b> #22 pushował ostatni, <b>bo</b> jego job <code>docker</code> trwał 3 min 3 s, a #13 tylko 2 min 25 s. <span class="ev ev-ver">verified</span></div>
+<div class="row"><b>Why 3:</b> pushe się przeplotły, <b>bo</b> przebiegi ruszyły w odstępie 35 s i nic ich nie szeregowało.</div>
+<div class="row"><b>Why 4:</b> nic ich nie szeregowało, <b>bo</b> <code>ci.yml</code> nie miał <code>concurrency</code>, więc GitHub startuje każdy przebieg od razu.</div>
+<div class="row"><b>Why 5:</b> wygrywa kolejność ukończenia, <b>bo</b> tag to wskaźnik nadpisywany bez porównania commitów.</div></div>
+<div class="callout root"><b class="t">Przyczyna źródłowa</b>Zmiana usuwa Why 4: przebiegi z <code>main</code> idą po kolei. Why 5 zostaje, dlatego „Re-run” starego przebiegu nadal cofa witrynę. <span class="ev ev-inf">inference</span></div>
+<div class="callout warn"><b class="t">Drugi raz: 2026-11-28, 08:24</b>Pięć merge'y Dependabota w 42 s. Przebieg #56 (<code>6f70e7a</code>) miał e2e 5 min 22 s i pushował ostatni o 08:31:40, a HEAD był <code>f251894</code>. Czasy jobów <span class="ev ev-ver">verified</span>; stan <code>:latest</code> <span class="ev ev-inf">inference</span>, bo tag nadpisano 29.11.</div>
+<table><tr><th>mechanizm</th><th>czemu nie wystarcza</th></tr>
+<tr><td>tag <code>:sha7</code></td><td>poprawny, ale README i smoke czytają <code>:latest</code></td></tr>
+<tr><td>label <code>revision</code></td><td>zapisany w obrazie, nikt go nie sprawdza przed pushem</td></tr>
+<tr><td><code>needs:</code></td><td>porządkuje joby w jednym przebiegu, nie między przebiegami</td></tr>
+<tr><td><code>is_default_branch</code></td><td>decyduje, czy dodać tag, a nie który przebieg go ustawi</td></tr></table>
+</section>
+
+<section class="chap" id="c5">
+<div class="eyebrow">ROZDZIAŁ 5 · ROZWIĄZANIE</div>
+<h2>Jedna grupa na ref: kolejka na main, anulowanie gdzie indziej</h2>
+<p class="lead">Dwie zmiany w jednym commicie <code>e745ea6</code>: konfiguracja CI i poprawka uzasadnienia w planie Etapu 5.</p>
+<h3>Zmiana 1 · <code>ci.yml</code></h3>
+<pre><span class="add">+# Jeden przebieg na ref: na main kolejka (latest wypycha zawsze najnowszy commit),</span>
+<span class="add">+# na innych gałęziach nowy push anuluje trwający przebieg.</span>
+<span class="add">+concurrency:</span>
+<span class="add">+  group: ci-${{ github.ref }}</span>
+<span class="add">+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}</span></pre>
+<p class="cap"><code>.github/workflows/ci.yml:11-15</code>, poziom workflow, nad <code>jobs:</code>.</p>
+<div class="grid6">
+<div><b>CO</b>jedna grupa na ref, warunkowe anulowanie</div>
+<div><b>DLACZEGO</b>tylko jedna maszyna drukuje dla <code>main</code>, więc ostatni push to najnowszy commit</div>
+<div><b>JAK</b>na <code>main</code> nowy przebieg czeka na tacy; poza nim zatrzymuje poprzedni</div>
+<div><b>GDZIE</b>cały workflow, czyli testy też czekają</div>
+<div><b>BEZ TEGO</b>wyścig jak 24.11 i 28.11</div>
+<div><b>SPRAWDŹ</b>kryteria akceptacji, rozdział 10</div></div>
+<div class="callout think"><b class="t">Czemu nie concurrency tylko na jobie docker?</b>Tańsze, bo testy dalej biegną równolegle. Tyle że kolejność wejścia do <code>docker</code> zależy od czasu testów. 28.11 #56 doszedłby do niego ostatni i i tak ustawiłby <code>:latest</code>. Sprawdź w symulatorze. <span class="ev ev-inf">inference</span></div>
+<h3>Zmiana 2 · plan Etapu 5</h3>
+<pre><span class="del">-| 4 | 3, #30 | … concurrency (#30), żeby … nie ścigały się o latest i o kolejność podpisów |</span>
+<span class="add">+| 4 | 3 | … zalecane wcześniej concurrency (#30) … (podpisy są per digest, więc kolejność przebiegów ich nie dotyczy) |</span></pre>
+<p class="cap"><code>docs/superpowers/plans/2026-06-17-etap5-wdrozenia.md:39</code> i <code>:314</code> (skrócone).</p>
+<div class="rows"><div class="row"><b>Dlaczego:</b> deploy bierze digest z <code>needs.docker.outputs</code>, a podpis dotyczy digestu, więc wyścig o tag go nie dotyczy. <span class="ev ev-ver">verified</span></div></div>
+<div class="callout think"><b class="t">Do przemyślenia</b>W Etapie 5 przebieg <code>main</code> wydłuży się o <code>sign</code>, <code>deploy-dev</code> i <code>deploy-staging</code>. Dłuższy przebieg to szersze okno, więc więcej merge'y wyląduje w koszu. <span class="ev ev-inf">inference</span><span class="ev ev-risk">risk</span></div>
+<table><tr><th>przypadek</th><th>wynik</th></tr>
+<tr><td>2 merge'e w trakcie przebiegu</td><td>drugi czeka, potem buduje i ustawia <code>:latest</code></td></tr>
+<tr><td>3+ merge'e w trakcie przebiegu</td><td>środkowe anulowane, ich commity bez <code>:sha7</code> (znane ograniczenie)</td></tr>
+<tr><td>2 pushe na gałąź</td><td>pierwszy przebieg anulowany</td></tr>
+<tr><td>push i pull_request tej samej gałęzi</td><td>różne grupy, biegną oba</td></tr>
+<tr><td>tag <code>v*</code></td><td>grupa <code>ci-refs/tags/…</code>, anulowanie włączone, dziś bez push obrazów</td></tr>
+<tr><td>„Re-run” starego przebiegu <code>main</code></td><td>czeka w kolejce, potem cofa <code>:latest</code> (znane ograniczenie)</td></tr>
+<tr><td>dwa merge'e prawie w tej samej sekundzie</td><td>FIFO wg chwili czekania; kolejność niegwarantowana (risk)</td></tr></table>
+</section>
+
+<section class="chap" id="c6">
+<div class="eyebrow">ROZDZIAŁ 6 · PRZED I PO</div>
+<h2>Co robi Actions przy kilku merge'ach: przed i po</h2>
+<p class="lead">Diff jest w rozdziale 5; tu tylko zachowanie.</p>
+<table><tr><th>zachowanie</th><th>przed</th><th>po</th></tr>
+<tr><td>2 merge'e na <code>main</code> w 35 s</td><td>2 przebiegi naraz, <code>:latest</code> = wolniejszy</td><td>drugi czeka, <code>:latest</code> = HEAD</td></tr>
+<tr><td>5 merge'y w 42 s (28.11)</td><td>5 obrazów, <code>:latest</code> = #56</td><td>2 obrazy (#59, #60), <code>:latest</code> = HEAD</td></tr>
+<tr><td>czas do poprawnego <code>:latest</code></td><td>nigdy, aż do kolejnego merge'a</td><td>po końcu przebiegu w kolejce (29.11: +4 min 53 s czekania)</td></tr>
+<tr><td>szybkie pushe na gałąź PR</td><td>wszystkie przebiegi do końca</td><td>zostaje ostatni</td></tr>
+<tr><td>„Re-run” starego przebiegu</td><td>cofa <code>:latest</code></td><td>cofa <code>:latest</code> (bez zmian)</td></tr>
+<tr><td>minuty runnera</td><td>pełne dla każdego pushu</td><td>mniej: anulowane przebiegi gałęzi i środkowe z <code>main</code></td></tr></table>
+</section>
+
+<section class="chap" id="c7">
+<div class="eyebrow">ROZDZIAŁ 7 · PRZYKŁADY INTERAKTYWNE</div>
+<h2>Uruchom drukarnię: incydenty, alternatywy, wyrażenie</h2>
+<p class="lead">Prawdziwe przebiegi, wyrażenia z <code>ci.yml</code> i punkt zwrotny.</p>
+<div class="callout"><b class="t">Model edukacyjny</b>Pasek na przebieg; <code>:latest</code> zapisany na jego końcu (naprawdę backend ok. 1 min wcześniej); oczekujący rusza od razu (naprawdę ok. 3 s później).</div>
+<h3>Symulator</h3>
+<div class="hint">Konfiguracja:</div>
+<div class="seg" id="simCfg" role="group" aria-label="Konfiguracja concurrency">
+<button data-cfg="none" aria-pressed="false">dziś (brak)</button><button data-cfg="single" aria-pressed="true">po zmianie</button><button data-cfg="max" aria-pressed="false">queue: max</button><button data-cfg="cancel" aria-pressed="false">cancel zawsze</button><button data-cfg="jobdocker" aria-pressed="false">tylko job docker</button><button data-cfg="guard" aria-pressed="false">strażnik HEAD</button></div>
+<div class="hint">Scenariusz:</div>
+<div class="seg" id="simScen" role="group" aria-label="Scenariusz">
+<button data-scen="incident" aria-pressed="true">Incydent 24.11</button><button data-scen="dependabot" aria-pressed="false">Dependabot 28.11</button><button data-scen="day1" aria-pressed="false">Pierwszy dzień kolejki 29.11</button><button data-scen="calm" aria-pressed="false">Spokojny dzień</button><button data-scen="rerun" aria-pressed="false">Re-run starego przebiegu</button></div>
+<div class="hint"><b>Spróbuj:</b> Incydent: dziś ↔ po zmianie; Dependabot: po zmianie ↔ queue: max ↔ tylko job docker; Re-run: po zmianie ↔ strażnik HEAD.</div>
+<div class="hint" id="simNote"></div>
+<div id="simVerdict" class="verdict" aria-live="polite"></div>
+<div class="gantt" id="gantt"></div>
+<div class="hint">Pasek = przebieg, kreskowanie = czeka na tacy, × = anulowany, kropka = ustawia <code>:latest</code> (zielona: HEAD, czerwona: starszy), pusta kropka = strażnik pominął tag.</div>
+<div class="ctl"><label for="simTime">Czas: <b id="simClock" class="mono"></b></label><input type="range" id="simTime" step="1" aria-label="Czas symulacji"><label><input type="checkbox" id="simDock"> pokaż fazę docker</label></div>
+<div class="status" id="simStatus" aria-live="polite"></div>
+<table id="simTable"><thead><tr><th>PR</th><th>sha</th><th>merge (UTC)</th><th>testy (m:ss)</th><th>docker (m:ss)</th><th></th></tr></thead><tbody id="simBody"></tbody></table>
+<button class="btn" id="simAdd">+ dodaj</button>
+<table><thead><tr><th>czas</th><th>zdarzenie</th></tr></thead><tbody id="simLog"></tbody></table>
+<h3>Kalkulator wyrażeń</h3>
+<div class="hint">Wybierz zdarzenie albo wpisz własny ref.</div>
+<div class="ctl"><label for="calcCase">Przypadek</label><select id="calcCase"><option value="main">merge do main</option><option value="branch">push na gałąź</option><option value="pr">pull_request</option><option value="tag">tag v0.5.0</option><option value="rerun">Re-run na main</option><option value="custom">własny…</option></select>
+<span id="calcCustom" hidden><select id="calcEvent" aria-label="zdarzenie"><option>push</option><option>pull_request</option></select> <input id="calcRef" value="refs/heads/Main" aria-label="github.ref" size="28"></span></div>
+<pre id="calcOut" aria-live="polite"></pre>
+<h3>Suwaki: kiedy starszy wygrywa</h3>
+<div class="hint">A starszy, B nowszy (7 min 20 s jak #13).</div>
+<div class="ctl" style="display:block"><label for="slGap">Odstęp merge'y: <b id="slGapV"></b></label><input type="range" id="slGap" min="0" max="720" step="5" value="35">
+<label for="slDelta">Δ: o ile dłużej trwa A: <b id="slDeltaV"></b></label><input type="range" id="slDelta" min="-180" max="240" step="1" value="62"></div>
+<pre id="slOut" aria-live="polite"></pre>
+<div class="callout" id="slFlip"></div>
+</section>
+
+<section class="chap" id="c8">
+<div class="eyebrow">ROZDZIAŁ 8 · DECYZJE</div>
+<h2>Kolejka single kontra pięć innych odpowiedzi</h2>
+<p class="lead">Każdą opcję możesz kliknąć w symulatorze. Wybrana jest podświetlona.</p>
+<table><tr><th>opcja</th><th>za</th><th>przeciw</th><th>kiedy lepsza</th></tr>
+<tr><td>brak (stan sprzed)</td><td>zero czekania</td><td>wyścig o <code>:latest</code></td><td>gdy nikt nie czyta <code>:latest</code></td></tr>
+<tr class="chosen"><td><b>✓ kolejka single + cancel poza main</b></td><td>3 linie; naprawia oba incydenty; mniej minut na gałęziach</td><td>środkowe commity bez obrazu; re-run cofa tag; testy też czekają</td><td>teraz: mało merge'y, <code>:latest</code> tylko informacyjny</td></tr>
+<tr><td><code>queue: max</code></td><td>każdy commit dostaje obraz</td><td>dłuższe czekanie przy seriach; zakazane z <code>cancel-in-progress: true</code></td><td>gdy każdy commit musi mieć <code>:sha7</code> albo wdrożenie</td></tr>
+<tr><td>cancel zawsze</td><td>najszybszy poprawny <code>:latest</code></td><td>przerwane testy i obrazy na <code>main</code></td><td>gdy <code>main</code> nic nie wdraża</td></tr>
+<tr><td>tylko job docker</td><td>testy równolegle</td><td>kolejność wejścia do docker zależy od testów (28.11 dalej błędne)</td><td>gdy czasy testów są stałe</td></tr>
+<tr><td>strażnik HEAD przed <code>:latest</code></td><td>naprawia też re-run</td><td>własny skrypt; krótkie okno między sprawdzeniem a pushem</td><td>gdy re-runy są częste</td></tr>
+<tr><td>bez <code>:latest</code></td><td>nie ma czego ścigać</td><td>zmiana README i smoke Etapu 5</td><td>gdy wszyscy używają digestu</td></tr></table>
+<div class="rows">
+<div class="row"><b>queue: max:</b> czy przejdzie walidację, gdy <code>cancel-in-progress</code> to wyrażenie, które poza <code>main</code> daje <code>true</code>? Dokumentacja tego nie mówi. <span class="ev ev-asm">assumption</span></div>
+<div class="row"><b>Strażnik HEAD:</b> przed pushem <code>:latest</code> porównaj <code>github.sha</code> z <code>git ls-remote origin main</code>. To szkic, nie część planu. <span class="ev ev-inf">inference</span><span class="ev ev-open">open</span></div></div>
+</section>
+
+<section class="chap" id="c9">
+<div class="eyebrow">ROZDZIAŁ 9 · PLAN</div>
+<h2>Od YAML-a do zamkniętego issue i dalej</h2>
+<p class="lead">Kroki 1–5 są zrobione; dwa ostatnie czekają na decyzję lub test.</p>
+<ol class="steps">
+<li><span class="n">1</span><span class="tx">Blok <code>concurrency</code> w <code>ci.yml</code></span><span class="chip add">e745ea6</span></li>
+<li><span class="n">2</span><span class="tx">Plan Etapu 5: Task 4 bez blokady #30</span><span class="chip add">e745ea6</span></li>
+<li><span class="n">3</span><span class="tx">PR #63 z <code>Closes #30</code>, CI zielone, merge</span><span class="chip add">21:22:28</span></li>
+<li><span class="n">4</span><span class="tx">Kryterium 1: drugi przebieg czeka</span><span class="chip add">#62 czekał 4 min 53 s</span></li>
+<li><span class="n">5</span><span class="tx">Kryterium 3: <code>revision</code> obrazów <code>:latest</code> = HEAD</span><span class="chip add">8635574</span></li>
+<li><span class="n">6</span><span class="tx">Kryterium 2: dwa szybkie pushe na gałąź PR, pierwszy anulowany</span><span class="chip mod">nieobserwowane</span></li>
+<li><span class="n">7</span><span class="tx">Decyzja: re-run i strażnik HEAD, <code>queue: max</code> przed Etapem 5</span><span class="chip">open</span></li></ol>
+<p class="cap">Najpierw tania, odwracalna konfiguracja; plan w tym samym commicie, żeby nie kłamał; weryfikacja dopiero na prawdziwym GitHubie po merge'u.</p>
+</section>
+
+<section class="chap" id="c10">
+<div class="eyebrow">ROZDZIAŁ 10 · WERYFIKACJA</div>
+<h2>Jak udowodnić, że kolejka działa, i że już zadziałała</h2>
+<p class="lead">Testów lokalnych tu nie ma: dowodem są przebiegi Actions i etykiety w GHCR.</p>
+<table><tr><th>ryzyko</th><th>test</th><th>oczekiwany wynik</th></tr>
+<tr><td>kolejka na <code>main</code> nie działa</td><td><code>gh run view 46311856294 --json jobs</code></td><td>pierwszy job 21:28:06, po końcu #63 o 21:28:03 <span class="ev ev-ver">verified</span></td></tr>
+<tr><td><code>:latest</code> ≠ HEAD</td><td><code>docker buildx imagetools inspect ghcr.io/lukasbola/teamable-backend:latest</code> vs <code>git ls-remote … main</code></td><td>oba <code>8635574</code>, backend i frontend <span class="ev ev-ver">verified</span></td></tr>
+<tr><td>brak anulowania na gałęzi</td><td>dwa pushe w &lt; 1 min, <code>gh run list --branch &lt;gałąź&gt;</code></td><td>pierwszy przebieg <code>push</code>: <code>cancelled</code> <span class="ev ev-open">open</span></td></tr>
+<tr><td>błąd składni wyrażenia</td><td>przebieg PR #63 (46310316930)</td><td>zielony, workflow przeszedł walidację <span class="ev ev-ver">verified</span></td></tr>
+<tr><td>środkowe commity bez obrazu</td><td>seria merge'y, potem szukanie <code>:sha7</code> w GHCR</td><td>brak dla anulowanych, świadomie zaakceptowane <span class="ev ev-risk">risk</span></td></tr>
+<tr><td><code>queue: max</code> z wyrażeniem</td><td>gałąź testowa z <code>queue: max</code></td><td>walidacja przechodzi albo nie <span class="ev ev-asm">assumption</span></td></tr></table>
+<div class="rows"><div class="row"><b>Narzędzia:</b> <code>imagetools inspect</code> zadziałał bez logowania, bo pakiety są publiczne. <span class="ev ev-ver">verified</span></div></div>
+</section>
+
+<section class="chap" id="c11">
+<div class="eyebrow">ROZDZIAŁ 11 · SPRAWDŹ SIĘ</div>
+<h2>Przewidź, co zawiśnie w witrynie</h2>
+<p class="lead">Odpowiedz w myślach, potem odkryj.</p>
+<div class="q"><div class="cat">Przewidź</div>Trzy merge'e na <code>main</code> w 40 s, przebieg trwa 5 min. Ile powstanie obrazów <code>:sha7</code>? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Dwa. Pierwszy drukuje, drugi ląduje na tacy, trzeci zrzuca go do kosza.</div></div>
+<div class="q"><div class="cat">Przyczyna</div>Czemu 24.11 wygrał starszy commit? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Jego job docker skończył 28 s później, a tag dostaje ostatni push.</div></div>
+<div class="q"><div class="cat">Kompromis</div>Co płacimy za kolejkę? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Czas (29.11 drugi przebieg czekał 4 min 53 s) i obrazy środkowych commitów.</div></div>
+<div class="q"><div class="cat">Brzeg</div>Czy push i pull_request tej samej gałęzi anulują się nawzajem? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Nie: inne <code>github.ref</code>, więc inne grupy.</div></div>
+<div class="q"><div class="cat">Alternatywa</div>Czemu nie concurrency tylko na jobie docker? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Kolejność wejścia do docker zależy od testów; 28.11 #56 wszedłby ostatni.</div></div>
+<div class="q"><div class="cat">Granice</div>Co nadal cofnie <code>:latest</code>? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">„Re-run” starego przebiegu i, rzadko, odwrócona kolejka przy prawie jednoczesnych merge'ach.</div></div>
+<div class="q"><div class="cat">Weryfikacja</div>Jak sprawdzić, że <code>:latest</code> = HEAD? <button class="btn" aria-expanded="false">Pokaż odpowiedź</button><div class="ans">Label <code>org.opencontainers.image.revision</code> z <code>imagetools inspect</code> porównaj z <code>git ls-remote</code>.</div></div>
+<h3>Teach-back</h3>
+<label for="tb" class="hint">Wyjaśnij koledze w trzech zdaniach, czemu <code>:latest</code> się mylił i co go naprawia.</label>
+<textarea id="tb"></textarea>
+<button class="btn" id="tbBtn" aria-expanded="false">Pokaż wzór</button>
+<div id="tbModel" class="callout" hidden>Dwa przebiegi z <code>main</code> drukowały naraz, a w witrynie <code>:latest</code> zostawało wydanie tego, kto skończył później, czasem starsze. <code>concurrency</code> daje jedną maszynę na ref: na <code>main</code> nowsze zlecenie czeka na tacy i drukuje po poprzednim, więc ostatni push to najnowszy commit. Koszt to czekanie i brak obrazów dla zleceń zrzuconych z tacy; re-run starego przebiegu dalej może cofnąć witrynę.</div>
+</section>
+
+<section class="chap" id="c12">
+<div class="eyebrow">ROZDZIAŁ 12 · MODEL MENTALNY</div>
+<h2>Cały mechanizm na jednej karcie</h2>
+<p class="lead">Jeśli zapamiętasz jeden obraz, niech to będzie ten.</p>
+<svg viewBox="0 0 900 150" width="100%" role="img" aria-label="Przepływ: zdarzenie, github.ref, grupa ci-ref, na main kolejka z tacą, poza main anulowanie, job docker, GHCR">
+<g font-size="12"><rect x="10" y="50" width="120" height="44" rx="8" fill="var(--panel2)" stroke="var(--line)"/><text x="70" y="77" text-anchor="middle">zdarzenie</text>
+<path class="edge" d="M130 72 H160"/><rect x="160" y="50" width="130" height="44" rx="8" fill="var(--panel2)" stroke="var(--line)"/><text x="225" y="77" text-anchor="middle">grupa ci-&lt;ref&gt;</text>
+<path class="edge" d="M290 72 C310 72 310 30 330 30"/><path class="edge" d="M290 72 C310 72 310 118 330 118"/>
+<rect x="330" y="8" width="230" height="44" rx="8" fill="var(--okbg)" stroke="var(--ok)"/><text x="445" y="27" text-anchor="middle">main: maszyna + taca</text><text x="445" y="43" text-anchor="middle" class="muted" font-size="11">nowy zrzuca oczekującego</text>
+<rect x="330" y="96" width="230" height="44" rx="8" fill="var(--panel2)" stroke="var(--line)"/><text x="445" y="115" text-anchor="middle">inny ref: zatrzymaj maszynę</text><text x="445" y="131" text-anchor="middle" class="muted" font-size="11">cancel-in-progress</text>
+<path class="edge" d="M560 30 H600"/><rect x="600" y="8" width="120" height="44" rx="8" fill="var(--panel2)" stroke="var(--mod)"/><text x="660" y="35" text-anchor="middle">docker</text>
+<path class="edge" d="M720 30 H750"/><rect x="750" y="8" width="140" height="44" rx="8" fill="var(--panel2)" stroke="var(--line)"/><text x="820" y="27" text-anchor="middle">:sha7 archiwum</text><text x="820" y="43" text-anchor="middle" font-size="11" class="muted">:latest witryna</text></g></svg>
+<div class="chips"><span class="ev ev-open">re-run cofa :latest: strażnik?</span><span class="ev ev-open">queue: max przed Etapem 5?</span><span class="ev ev-open">kryterium 2 do sprawdzenia</span><span class="ev ev-risk">dłuższe przebiegi w Etapie 5</span><span class="ev ev-risk">FIFO niegwarantowane</span></div>
+<table><tr><th>pojęcie</th><th>znaczenie</th></tr>
+<tr><td>concurrency group</td><td>nazwa; w grupie biegnie najwyżej jeden przebieg (maszyna)</td></tr>
+<tr><td>pending</td><td>oczekujący; domyślnie jeden (taca)</td></tr>
+<tr><td>cancel-in-progress</td><td>nowy przebieg anuluje trwający</td></tr>
+<tr><td>queue</td><td><code>single</code> (domyślne) albo <code>max</code> (do 100 oczekujących)</td></tr>
+<tr><td>tag / digest</td><td>przesuwalna nazwa / niezmienny skrót zawartości obrazu</td></tr>
+<tr><td>revision</td><td>label OCI z pełnym SHA commita</td></tr></table>
+<footer>2026-11-29 · gałąź <code>ci/concurrency</code> · źródła: issue #30, PR #63, <code>.github/workflows/ci.yml</code>, plan Etapu 5, runy 45491475340, 45491568676, 46125643185–46125695671, 46311792379, 46311856294, docs.github.com (workflow syntax: concurrency; contexts: github.ref; expressions).</footer>
+</section>
+</main><script>
+(function(){
+function $id(i){return document.getElementById(i);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pad(n){return (n<10?'0':'')+n;}
+function parseClock(s){var p=String(s).trim().split(':');if(p.length<2)return NaN;var h=+p[0],m=+p[1],x=p.length>2?+p[2]:0;return h*3600+m*60+x;}
+function parseDur(s){var p=String(s).trim().split(':');if(p.length===1)return +p[0]*60;return (+p[0])*60+(+p[1]);}
+function clock(t){t=Math.round(t);var h=Math.floor(t/3600)%24,m=Math.floor(t%3600/60),s=t%60;return pad(h)+':'+pad(m)+':'+pad(s);}
+function human(sec){sec=Math.round(Math.abs(sec));var m=Math.floor(sec/60),s=sec%60;if(m===0)return s+' s';if(s===0)return m+' min';return m+' min '+s+' s';}
+
+/* ---------- theme, nav, progress ---------- */
+var root=document.documentElement;
+try{var th=localStorage.getItem('ccl-theme');if(th)root.setAttribute('data-theme',th);}catch(e){}
+$id('themeBtn').addEventListener('click',function(){var n=root.getAttribute('data-theme')==='light'?'dark':'light';root.setAttribute('data-theme',n);try{localStorage.setItem('ccl-theme',n);}catch(e){}});
+$id('menuBtn').addEventListener('click',function(){var a=document.querySelector('aside');a.classList.toggle('open');this.setAttribute('aria-expanded',a.classList.contains('open'));});
+var links=document.querySelectorAll('nav a');var chaps=document.querySelectorAll('.chap');
+for(var i=0;i<links.length;i++){links[i].addEventListener('click',function(){document.querySelector('aside').classList.remove('open');});}
+function onScroll(){var y=window.scrollY,h=document.documentElement.scrollHeight-window.innerHeight;$id('progress').style.width=(h>0?Math.min(100,y/h*100):0)+'%';
+ var cur=chaps[0].id;for(var i=0;i<chaps.length;i++){if(chaps[i].getBoundingClientRect().top<140)cur=chaps[i].id;}
+ for(var j=0;j<links.length;j++){links[j].classList.toggle('active',links[j].getAttribute('href')==='#'+cur);}}
+window.addEventListener('scroll',onScroll);onScroll();
+
+/* ---------- diagram ---------- */
+var NODES={
+ merge:['Merge PR do main (zdarzenie push)','Każdy merge to osobne zdarzenie push z github.ref = refs/heads/main i własnym przebiegiem CI.','ci.yml:3-5'],
+ conc:['concurrency (nowe)','Grupa ci-&lt;ref&gt;: na main jeden przebieg w toku i jeden oczekujący, na innych ref nowy push anuluje trwający.','ci.yml:11-15 · e745ea6'],
+ fe:['job frontend','Lint, format, typy, testy z coverage, build; artefakt frontend-dist.','ci.yml:18-58'],
+ be:['job backend','Lint, format, typy, testy z Testcontainers, build; artefakt backend-dist.','ci.yml:60-105'],
+ e2e:['job e2e','Playwright na ubuntu-24.04; najbardziej zmienny czas (28.11: od 2 min 15 s do 5 min 22 s).','ci.yml:107-152'],
+ docker:['job docker ⚠','Buduje oba obrazy; na main pushuje tagi :&lt;sha7&gt; i :latest. Tu dwa przebiegi zapisują ten sam tag: ostatni push wygrywa.','ci.yml:154-204 (tagi: 172-188, push: 194, 202)'],
+ ghcr:['GHCR :latest ⚠','Tag to przesuwalny wskaźnik na digest. Rejestr nie porównuje commitów; label org.opencontainers.image.revision mówi, z którego commita jest obraz.','ghcr.io/lukasbola/teamable-{backend,frontend}'],
+ readers:['Kto czyta :latest','README (opis tagów) i lokalny test dymny Etapu 5 (export FRONTEND_IMAGE=…:latest). Wdrożenia Etapu 5 biorą digest z needs.docker.outputs, nie tag.','README.md:209 · plan Etapu 5:47, :203']
+};
+var nodes=document.querySelectorAll('.node');
+function selectNode(el){for(var i=0;i<nodes.length;i++)nodes[i].classList.remove('sel');el.classList.add('sel');var d=NODES[el.getAttribute('data-id')];
+ $id('nodePanel').innerHTML='<div class="row"><b>'+d[0]+'</b> '+d[1]+' <span class="chip">'+d[2]+'</span></div>';}
+for(var n=0;n<nodes.length;n++){nodes[n].addEventListener('click',function(){selectNode(this);});
+ nodes[n].addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selectNode(this);}});}
+
+/* ---------- reveal (quiz) ---------- */
+var qs=document.querySelectorAll('.q button');
+for(var q=0;q<qs.length;q++){qs[q].addEventListener('click',function(){var p=this.parentNode;p.classList.toggle('open');this.setAttribute('aria-expanded',p.classList.contains('open'));this.textContent=p.classList.contains('open')?'Ukryj':'Pokaż odpowiedź';});}
+$id('tbBtn').addEventListener('click',function(){var m=$id('tbModel');m.hidden=!m.hidden;this.setAttribute('aria-expanded',!m.hidden);});
+
+/* ---------- simulator ---------- */
+var SCEN={
+ incident:{note:'Prawdziwe czasy z CI (UTC), runy 45491475340 i 45491568676.',rows:[['#22','2a13cef','21:28:38','5:19','3:03'],['#13','628a71e','21:29:13','4:55','2:25']]},
+ dependabot:{note:'5 merge\'y Dependabota w 42 s; prawdziwe czasy jobów z CI.',rows:[['#59','0c83cb1','08:24:11','3:22','1:03'],['#56','6f70e7a','08:24:22','6:15','1:10'],['#57','58dfa7f','08:24:32','3:16','1:09'],['#58','acd3f39','08:24:43','3:26','1:01'],['#60','f251894','08:24:53','3:18','1:12']]},
+ day1:{note:'Pierwsze merge\'e z kolejką. W rzeczywistości #62 wystartował 21:28:06, 3 s po końcu #63.',rows:[['#63','15a075d','21:22:31','3:59','1:33'],['#62','8635574','21:23:13','3:21','1:22']]},
+ calm:{note:'Dwa merge\'e 20 minut od siebie: przebiegi się nie nakładają.',rows:[['#70','aaa1111','10:00:00','3:30','1:05'],['#71','bbb2222','10:20:00','3:30','1:05']]},
+ rerun:{note:'Incydent 24.11, a o 21:45 ktoś klika „Re-run” starego przebiegu #22.',rows:[['#22','2a13cef','21:28:38','5:19','3:03'],['#13','628a71e','21:29:13','4:55','2:25'],['#22 re-run','2a13cef','21:45:00','5:19','3:03']]}
+};
+var CFG_NAMES={none:'dziś (bez concurrency)',single:'po zmianie',max:'queue: max',cancel:'cancel zawsze',jobdocker:'tylko job docker',guard:'strażnik HEAD'};
+var sim={cfg:'single',scen:'incident',rows:[],res:null,showDock:false};
+function loadScen(k){sim.scen=k;sim.rows=SCEN[k].rows.map(function(r){return r.slice();});$id('simNote').textContent=SCEN[k].note;renderTable();recompute(true);}
+function readRows(){var out=[];for(var i=0;i<sim.rows.length;i++){var r=sim.rows[i];var a=parseClock(r[2]),t=parseDur(r[3]),d=parseDur(r[4]);if(isNaN(a)||isNaN(t)||isNaN(d)||t<0||d<=0)continue;out.push({i:i,name:r[0],sha:r[1],arrive:a,tests:t,dock:d});}
+ out.sort(function(x,y){return x.arrive-y.arrive||x.i-y.i;});
+ var seen={};for(var j=0;j<out.length;j++){out[j].rerun=!!seen[out[j].sha];seen[out[j].sha]=1;}return out;}
+function headAt(runs,t){var h=null;for(var i=0;i<runs.length;i++){if(!runs[i].rerun&&runs[i].arrive<=t)h=runs[i].sha;}return h;}
+function compute(cfg,runs){
+ var ev=[];runs.forEach(function(r){r.status='done';r.start=r.arrive;r.cancelAt=null;r.write=null;r.skip=false;ev.push({t:r.arrive,txt:r.name+' ('+r.sha+') zmergowany, przebieg zgłoszony'});});
+ if(cfg==='none'||cfg==='guard'){runs.forEach(function(r){r.end=r.arrive+r.tests+r.dock;r.dockStart=r.arrive+r.tests;});}
+ else{
+  var jobs=runs.map(function(r){return {r:r,req:cfg==='jobdocker'?r.arrive+r.tests:r.arrive,dur:cfg==='jobdocker'?r.dock:r.tests+r.dock};});
+  jobs.sort(function(a,b){return a.req-b.req||a.r.i-b.r.i;});
+  var running=null,queue=[];
+  function startJob(j,t){j.r.start=cfg==='jobdocker'?j.r.arrive:t;j.gstart=t;j.r.end=t+j.dur;j.r.dockStart=cfg==='jobdocker'?t:t+j.r.tests;running=j;if(t>j.req)ev.push({t:t,txt:j.r.name+(cfg==='jobdocker'?' wchodzi do joba docker':' rusza')+' po '+human(t-j.req)+' czekania'});}
+  function cancel(j,t,why){j.r.wasRunning=(running===j);j.r.status='cancelled';j.r.cancelAt=t;j.r.end=t;ev.push({t:t,txt:j.r.name+' anulowany ('+why+')'});}
+  function advance(t){while(running&&running.r.end<=t){var e=running.r.end;running=null;if(queue.length)startJob(queue.shift(),e);}}
+  jobs.forEach(function(j){advance(j.req);
+   if(!running){startJob(j,j.req);return;}
+   if(cfg==='cancel'){cancel(running,j.req,'cancel-in-progress: nowszy przebieg');running=null;queue.forEach(function(q){cancel(q,j.req,'zastąpiony');});queue=[];startJob(j,j.req);return;}
+   if(cfg==='max'){if(queue.length<100){queue.push(j);ev.push({t:j.req,txt:j.r.name+' czeka w kolejce (pozycja '+queue.length+')'});}else cancel(j,j.req,'kolejka pełna');return;}
+   queue.forEach(function(q){cancel(q,j.req,'zastąpiony przez '+j.r.name+' na tacy');});queue=[j];ev.push({t:j.req,txt:j.r.name+(cfg==='jobdocker'?' czeka na job docker':' czeka (oczekujący)')});});
+  advance(Infinity);
+  if(cfg==='jobdocker'){runs.forEach(function(r){if(r.status==='cancelled'){r.end=r.cancelAt;}});}
+ }
+ runs.forEach(function(r){if(r.status!=='done')return;
+  if(cfg==='guard'){var h=headAt(runs,r.end);if(h!==r.sha){r.skip=true;ev.push({t:r.end,txt:r.name+' kończy; :latest pominięty (HEAD to '+h+')'});return;}}
+  r.write=r.end;ev.push({t:r.end,txt:r.name+' kończy i ustawia :latest = '+r.sha});});
+ ev.sort(function(a,b){return a.t-b.t;});
+ var writes=runs.filter(function(r){return r.write!==null;}).sort(function(a,b){return a.write-b.write||a.i-b.i;});
+ var head=headAt(runs,Infinity);var fin=writes.length?writes[writes.length-1].sha:null;
+ var built={};runs.forEach(function(r){if(r.status==='done')built[r.sha]=1;});
+ var missing=[];runs.forEach(function(r){if(!r.rerun&&!built[r.sha]&&missing.indexOf(r.sha)<0)missing.push(r.sha);});
+ var t0=Infinity,t1=-Infinity;runs.forEach(function(r){t0=Math.min(t0,r.arrive);t1=Math.max(t1,r.end);});
+ var lastImg=-Infinity;runs.forEach(function(r){if(r.status==='done')lastImg=Math.max(lastImg,r.end);});
+ return {runs:runs,ev:ev,head:head,fin:fin,ok:fin!==null&&fin===head,missing:missing,t0:t0,t1:t1,lastImg:lastImg};}
+window.__simCompute=function(cfg,rows){var save=sim.rows;sim.rows=rows;var r=compute(cfg,readRows());sim.rows=save;return r;};
+function recompute(resetTime){var runs=readRows();var sl=$id('simTime');
+ if(!runs.length){sim.res=null;$id('simVerdict').textContent='Dodaj co najmniej jeden poprawny wiersz.';$id('simVerdict').className='verdict bad';$id('simVerdict').setAttribute('data-verdict','none');$id('gantt').innerHTML='';$id('simStatus').innerHTML='';$id('simLog').innerHTML='';return;}
+ sim.res=compute(sim.cfg,runs);var r=sim.res;
+ sl.min=r.t0;sl.max=r.t1+30;if(resetTime||+sl.value<r.t0||+sl.value>r.t1+30)sl.value=r.t1+30;
+ var v=$id('simVerdict');v.setAttribute('data-verdict',r.ok?'ok':'bad');v.className='verdict '+(r.ok?'ok':'bad');
+ var txt=(r.ok?'OK · :latest = '+r.fin+' = HEAD':'BŁĄD · :latest = '+(r.fin||'brak')+', a HEAD main = '+r.head);
+ txt+=' · bez obrazu :sha7: '+(r.missing.length?r.missing.join(', '):'nikt')+' · ostatni obraz gotowy '+clock(r.lastImg);
+ v.textContent=CFG_NAMES[sim.cfg]+': '+txt;v.setAttribute('data-missing',r.missing.join(','));renderTime();}
+function renderGantt(t){var r=sim.res;var W=860,L=120,R=20,rowH=30,top=26;var H=top+r.runs.length*rowH+10;var span=Math.max(60,r.t1+30-r.t0);
+ function X(s){return L+(s-r.t0)/span*(W-L-R);}
+ var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Oś czasu przebiegów w symulatorze"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hatch)" stroke-width="3"/></pattern></defs>';
+ var step=span>1500?300:(span>600?120:60);var first=Math.ceil(r.t0/step)*step;
+ for(var g=first;g<=r.t0+span;g+=step){s+='<line x1="'+X(g)+'" y1="18" x2="'+X(g)+'" y2="'+H+'" stroke="var(--line)"/><text x="'+X(g)+'" y="13" font-size="10" text-anchor="middle" class="muted">'+clock(g).slice(0,5)+'</text>';}
+ r.runs.forEach(function(u,k){var y=top+k*rowH;s+='<text x="6" y="'+(y+15)+'" font-size="12">'+esc(u.name)+' '+esc(u.sha)+'</text>';
+  var ws=sim.cfg==='jobdocker'?u.arrive+u.tests:u.arrive;var gs=sim.cfg==='jobdocker'?u.dockStart:u.start;
+  if(u.status==='cancelled'){var cs=u.cancelAt;
+   if(sim.cfg==='jobdocker'){s+='<rect x="'+X(u.arrive)+'" y="'+(y+5)+'" width="'+Math.max(1,X(Math.min(ws,cs))-X(u.arrive))+'" height="16" class="bar-run"/>';if(cs>ws)s+='<rect x="'+X(ws)+'" y="'+(y+5)+'" width="'+(X(cs)-X(ws))+'" height="16" fill="url(#hatch)"/>';}
+   else if(u.wasRunning){s+='<rect x="'+X(u.start)+'" y="'+(y+5)+'" width="'+Math.max(1,X(cs)-X(u.start))+'" height="16" class="bar-cancel"/>';}
+   else{s+='<rect x="'+X(u.arrive)+'" y="'+(y+5)+'" width="'+Math.max(1,X(cs)-X(u.arrive))+'" height="16" fill="url(#hatch)"/>';}
+   s+='<text x="'+(X(cs)+3)+'" y="'+(y+18)+'" font-size="15" fill="var(--bad)" style="fill:var(--bad)">×</text>';}
+  else{if(gs>ws)s+='<rect x="'+X(ws)+'" y="'+(y+5)+'" width="'+(X(gs)-X(ws))+'" height="16" fill="url(#hatch)"/>';
+   if(sim.cfg==='jobdocker'){s+='<rect x="'+X(u.arrive)+'" y="'+(y+5)+'" width="'+Math.max(1,X(ws)-X(u.arrive))+'" height="16" class="bar-run"/><rect x="'+X(gs)+'" y="'+(y+5)+'" width="'+Math.max(1,X(u.end)-X(gs))+'" height="16" class="'+(sim.showDock?'bar-dock':'bar-run')+'"/>';}
+   else{s+='<rect x="'+X(u.start)+'" y="'+(y+5)+'" width="'+Math.max(1,X(u.end)-X(u.start))+'" height="16" class="bar-run"/>';if(sim.showDock)s+='<rect x="'+X(u.dockStart)+'" y="'+(y+5)+'" width="'+Math.max(1,X(u.end)-X(u.dockStart))+'" height="16" class="bar-dock"/>';}
+   if(u.write!==null)s+='<circle cx="'+X(u.write)+'" cy="'+(y+13)+'" r="6" class="'+(u.sha===r.head?'dot-ok':'dot-bad')+'"/>';
+   else if(u.skip)s+='<circle cx="'+X(u.end)+'" cy="'+(y+13)+'" r="6" class="dot-skip"/>';}});
+ s+='<line x1="'+X(t)+'" y1="18" x2="'+X(t)+'" y2="'+H+'" stroke="var(--accent)" stroke-width="2"/></svg>';$id('gantt').innerHTML=s;}
+function stateAt(u,t){if(t<u.arrive)return ['jeszcze niezmergowany',''];
+ if(u.status==='cancelled'&&t>=u.cancelAt)return ['anulowany o '+clock(u.cancelAt)+' (×)','badst'];
+ var ws=sim.cfg==='jobdocker'?u.arrive+u.tests:u.arrive;var gs=sim.cfg==='jobdocker'?u.dockStart:u.start;
+ if(u.status==='cancelled'){if(sim.cfg==='jobdocker'&&t<ws)return ['testy w toku',''];if(u.wasRunning&&t>=u.start)return ['w toku (na maszynie)',''];return ['czeka na tacy (oczekujący)',''];}
+ if(t>=ws&&t<gs)return [sim.cfg==='jobdocker'?'testy gotowe, czeka na job docker':'czeka na tacy (oczekujący)',''];
+ if(t<u.end)return ['w toku (na maszynie)',''];
+ if(u.write!==null)return ['gotowy, ustawił :latest o '+clock(u.write),'okst'];return ['gotowy, :latest pominięty','okst'];}
+function renderTime(){if(!sim.res)return;var t=+$id('simTime').value,r=sim.res;$id('simClock').textContent=clock(t);renderGantt(t);
+ var html='';r.runs.forEach(function(u){var s=stateAt(u,t);html+='<div class="st '+s[1]+'"><b>'+esc(u.name)+' · '+esc(u.sha)+'</b>'+s[0]+'</div>';});
+ var cur=null;r.runs.forEach(function(u){if(u.write!==null&&u.write<=t&&(cur===null||u.write>=cur.write))cur=u;});var h=headAt(r.runs,t);
+ var good=cur&&cur.sha===h;html+='<div class="st latest '+(cur?(good?'okst':'badst'):'')+'" id="latestCard"><b>:latest teraz (witryna)</b>'+(cur?cur.sha+(good?' = HEAD':' ≠ HEAD '+h):'stary obraz sprzed scenariusza')+'</div>';
+ $id('simStatus').innerHTML=html;
+ var lg='';r.ev.forEach(function(e){lg+='<tr class="'+(e.t>t?'future':'')+'"><td class="mono">'+clock(e.t)+'</td><td>'+esc(e.txt)+'</td></tr>';});$id('simLog').innerHTML=lg;}
+function renderTable(){var b='';sim.rows.forEach(function(r,i){b+='<tr>';for(var c=0;c<5;c++)b+='<td><input data-r="'+i+'" data-c="'+c+'" value="'+esc(r[c])+'" aria-label="wiersz '+(i+1)+' kolumna '+(c+1)+'"></td>';b+='<td><button class="btn del" data-del="'+i+'" aria-label="usuń wiersz '+(i+1)+'">✕</button></td></tr>';});
+ $id('simBody').innerHTML=b;}
+$id('simBody').addEventListener('input',function(e){var t=e.target;if(t.getAttribute('data-r')===null)return;sim.rows[+t.getAttribute('data-r')][+t.getAttribute('data-c')]=t.value;recompute(false);});
+$id('simBody').addEventListener('click',function(e){var d=e.target.getAttribute('data-del');if(d===null)return;sim.rows.splice(+d,1);renderTable();recompute(true);});
+$id('simAdd').addEventListener('click',function(){var last=sim.rows[sim.rows.length-1];var st=last?clock(parseClock(last[2])+60):'12:00:00';sim.rows.push(['#nowy'+(sim.rows.length+1),'new'+pad(sim.rows.length+1)+'00',st,'3:30','1:10']);renderTable();recompute(true);});
+$id('simTime').addEventListener('input',renderTime);
+$id('simDock').addEventListener('change',function(){sim.showDock=this.checked;renderTime();});
+function segBind(id,attr,fn){var bs=document.querySelectorAll('#'+id+' button');for(var i=0;i<bs.length;i++){bs[i].addEventListener('click',function(){for(var j=0;j<bs.length;j++)bs[j].setAttribute('aria-pressed','false');this.setAttribute('aria-pressed','true');fn(this.getAttribute(attr));});}}
+segBind('simCfg','data-cfg',function(v){sim.cfg=v;recompute(false);});
+segBind('simScen','data-scen',function(v){loadScen(v);});
+loadScen('incident');
+
+/* ---------- calculator ---------- */
+var CASES={
+ main:['push','refs/heads/main','merge PR do main'],
+ branch:['push','refs/heads/ci/concurrency','push na gałąź'],
+ pr:['pull_request','refs/pull/63/merge','PR #63 (synchronize)'],
+ tag:['push','refs/tags/v0.5.0','tag wydania (Etap 5)'],
+ rerun:['push','refs/heads/main','Re-run starego przebiegu main']
+};
+function calc(){var k=$id('calcCase').value,ev,ref;
+ if(k==='custom'){ev=$id('calcEvent').value;ref=$id('calcRef').value.trim();$id('calcCustom').hidden=false;}else{ev=CASES[k][0];ref=CASES[k][1];$id('calcCustom').hidden=true;}
+ var isMainCI=ref.toLowerCase()==='refs/heads/main';var cancel=!isMainCI;var isDefault=ref==='refs/heads/main';var push=isMainCI;
+ var tags=push?(isDefault?':<sha7> + :latest':':<sha7> (bez :latest)'):'brak (build bez push)';
+ var L=[['github.event_name',ev],['github.ref',ref||'(puste)'],['concurrency.group','ci-'+ref],['grupa porównywana jako','ci-'+ref.toLowerCase()+'  (wielkość liter bez znaczenia)'],["github.ref != 'refs/heads/main'",String(cancel)],['cancel-in-progress',String(cancel)],['is_default_branch',String(isDefault)],["push (ref == 'refs/heads/main')",String(push)],['tagi w GHCR',tags]];
+ var w=0;L.forEach(function(l){w=Math.max(w,l[0].length);});var out='';L.forEach(function(l){var n=l[0];while(n.length<w)n+=' ';out+=n+' = '+l[1]+'\n';});
+ var res,com;
+ if(!cancel){res='WYNIK: kolejka — nowy przebieg czeka, aż skończy się trwający; kolejny oczekujący zastępuje poprzedniego';com=k==='rerun'?'# re-run też trafia do kolejki, ale i tak przestawi :latest na stary commit':'# taca: najwyżej jeden oczekujący na main';if(!isDefault)com='# porównania w wyrażeniach ignorują wielkość liter; metadata-action porównuje dokładnie (założenie)';}
+ else{res='WYNIK: anulowanie — nowy przebieg w tej grupie zatrzymuje trwający';com=ev==='pull_request'?'# osobna grupa niż push tej samej gałęzi: oba przebiegi biegną':(ref.indexOf('refs/tags/')===0?'# tagi v*: dziś bez push obrazów; ponowny push tego samego tagu anuluje przebieg':'# szybkie pushe: zostaje tylko ostatni przebieg');}
+ $id('calcOut').textContent=out+res+'\n'+com;$id('calcOut').setAttribute('data-cancel',String(cancel));$id('calcOut').setAttribute('data-push',String(push));}
+$id('calcCase').addEventListener('change',calc);$id('calcRef').addEventListener('input',calc);$id('calcEvent').addEventListener('change',calc);calc();
+
+/* ---------- sliders ---------- */
+var DB=440;
+function sliders(){var g=+$id('slGap').value,d=+$id('slDelta').value;var dA=DB+d;
+ $id('slGapV').textContent=human(g);$id('slDeltaV').textContent=(d<0?'−':'+')+human(d)+' (A: '+human(dA)+', B: '+human(DB)+')';
+ var endA=dA,endB=g+DB;var overlap=g<dA;var race=endA>endB;
+ var qWait=Math.max(0,dA-g);var qEnd=Math.max(g,dA)+DB;
+ var lines=['odstęp merge\'y        = '+human(g),'koniec A (starszy)    = '+human(endA)+' od merge\'a A','koniec B (nowszy)     = '+human(endB)+' od merge\'a A','nakładanie            = '+(overlap?'tak':'nie'),
+ 'dziś: :latest         = '+(race?'A — starszy (BŁĄD, o '+human(endA-endB)+' później)':'B — nowszy (OK)'),'po zmianie: B czeka   = '+(qWait?human(qWait):'0 s'),'po zmianie: :latest   = B, gotowy po '+human(qEnd)];
+ $id('slOut').textContent=lines.join('\n');
+ var fl=$id('slFlip');fl.setAttribute('data-race',String(race));
+ fl.textContent=d>0?('Punkt zwrotny: dziś wygrywa starszy, gdy odstęp < Δ = '+human(d)+'. Teraz: '+(race?'wyścig przegrany.':'bez szkody.')):'Przy Δ ≤ 0 starszy kończy pierwszy: dziś bez szkody, ale tylko przez szczęście w czasach.';}
+$id('slGap').addEventListener('input',sliders);$id('slDelta').addEventListener('input',sliders);sliders();
+})();
+</script></body></html>
