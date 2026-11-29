@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#30 · concurrency w CI: interaktywny przewodnik</title>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#121821; --panel:#161d27; --panel2:#1c2533; --line:#2a3546; --line2:#3a475b;
+  --text:#e6edf3; --muted:#9aa7b6; --faint:#6e7b8c; --accent:#7aa2ff;
+  --ok:#3fb950; --okbg:rgba(63,185,80,.12); --new:#58a6ff; --newbg:rgba(88,166,255,.12);
+  --mod:#d29922; --modbg:rgba(210,153,34,.13); --del:#f85149; --delbg:rgba(248,81,73,.12);
+  --inf:#bc8cff; --infbg:rgba(188,140,255,.12); --open:#ff7bb0; --openbg:rgba(255,123,176,.12);
+  --code:#0a0e14; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif; --r:10px;
+}
+[data-theme="light"]{
+  --bg:#fbfbfd; --bg2:#f3f4f8; --panel:#fff; --panel2:#f5f7fb; --line:#dde2ea; --line2:#c6cdd8;
+  --text:#1b2330; --muted:#536071; --faint:#7d8898; --accent:#3358d4;
+  --ok:#1a7f37; --okbg:rgba(26,127,55,.09); --new:#0969da; --newbg:rgba(9,105,218,.08);
+  --mod:#9a6700; --modbg:rgba(154,103,0,.10); --del:#cf222e; --delbg:rgba(207,34,46,.08);
+  --inf:#8250df; --infbg:rgba(130,80,223,.09); --open:#bf3989; --openbg:rgba(191,57,137,.08); --code:#f6f8fa;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans)}
+code{font-family:var(--mono);font-size:.88em}
+:not(pre)>code{background:var(--panel2);border:1px solid var(--line);padding:.08em .38em;border-radius:5px}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--inf));z-index:50}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#fff;padding:6px 12px;border-radius:6px;z-index:60}.skip:focus{left:8px}
+aside{position:fixed;inset:0 auto 0 0;width:286px;background:var(--bg2);border-right:1px solid var(--line);padding:22px 16px;overflow-y:auto;z-index:20}
+main{margin-left:286px;padding:40px 48px 120px;max-width:1040px}
+.brand{font-weight:700;font-size:15px;margin:0 6px 4px}.brand small{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+nav ol{list-style:none;margin:18px 0;padding:0;counter-reset:ch}
+nav li a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:14px}
+nav li a::before{counter-increment:ch;content:counter(ch,decimal-leading-zero);font:12px var(--mono);color:var(--faint);min-width:20px}
+nav li a:hover{background:var(--panel);color:var(--text)}
+nav li a.active{background:var(--panel2);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+button{font:inherit;font-size:13.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{margin:18px 6px 0;font-size:12.5px;color:var(--muted)}.legend div{display:flex;align-items:center;gap:8px;margin:5px 0}
+#menuBtn{display:none;position:fixed;top:12px;right:12px;z-index:30}
+h1{font-size:34px;line-height:1.2;margin:8px 0 6px}h2{font-size:26px;margin:0 0 6px}h3{font-size:18.5px;margin:30px 0 8px}h4{font-size:15.5px;margin:18px 0 6px}
+.eyebrow{font:600 12.5px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:1px}
+.lead{font-size:18px;color:var(--muted)}
+section.chapter{padding:56px 0 8px;border-top:1px solid var(--line)}section.chapter:first-of-type{border-top:0;padding-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.callout{border-left:3px solid var(--accent);background:var(--panel);border-radius:0 var(--r) var(--r) 0;padding:12px 16px;margin:14px 0}
+.callout.ok{border-color:var(--ok);background:var(--okbg)}.callout.warn{border-color:var(--mod);background:var(--modbg)}
+.callout.risk{border-color:var(--del);background:var(--delbg)}.callout.inf{border-color:var(--inf);background:var(--infbg)}
+.callout.open{border-color:var(--open);background:var(--openbg)}.callout>strong:first-child{display:block}
+.tldr{background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;padding:20px 22px;margin:18px 0}
+.tldr h3{margin:0 0 8px;font-size:15px;font-family:var(--mono);color:var(--accent);text-transform:uppercase}
+.tag{display:inline-flex;font:600 11.5px var(--mono);padding:2px 7px;border-radius:999px;border:1px solid;white-space:nowrap}
+.t-ver{color:var(--ok);background:var(--okbg)}.t-new{color:var(--new);background:var(--newbg)}.t-mod{color:var(--mod);background:var(--modbg)}
+.t-del{color:var(--del);background:var(--delbg)}.t-inf{color:var(--inf);background:var(--infbg)}.t-open{color:var(--open);background:var(--openbg)}
+.t-ass{color:var(--mod);border-style:dashed}
+pre{background:var(--code);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;overflow-x:auto;font:13.5px/1.6 var(--mono);margin:12px 0}
+pre .c{color:var(--faint);font-style:italic}pre .k{color:#ff7b72}pre .s{color:#a5d6ff}pre .e{color:#d2a8ff}
+[data-theme="light"] pre .k{color:#cf222e}[data-theme="light"] pre .s{color:#0a3069}[data-theme="light"] pre .e{color:#8250df}
+pre .add{display:block;background:var(--okbg);box-shadow:inset 3px 0 0 var(--ok);margin:0 -16px;padding:0 16px}
+pre .rem{display:block;background:var(--delbg);box-shadow:inset 3px 0 0 var(--del);margin:0 -16px;padding:0 16px;text-decoration:line-through}
+.file{font:12.5px var(--mono);color:var(--muted);margin-bottom:-6px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:10px 0}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none;display:flex;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸";color:var(--accent);transition:transform .2s}details[open]>summary::before{transform:rotate(90deg)}
+details>.body{padding:0 18px 14px;border-top:1px dashed var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:13px;text-transform:uppercase}
+.wwh{display:grid;grid-template-columns:150px 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:12px 0}
+.wwh div{padding:9px 14px;border-bottom:1px solid var(--line)}
+.wwh div:nth-child(odd){background:var(--panel2);font:600 12.5px var(--mono);color:var(--muted);text-transform:uppercase}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:14px 0;overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:640px}
+.cap{font-size:13px;color:var(--muted)}
+.hot{cursor:pointer}.hot:hover rect,.hot:focus rect{stroke:var(--accent);stroke-width:2}
+.sim-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line2)}.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.rows input{width:84px;font:13px var(--mono);background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:4px 6px}.rows input.w{width:110px}
+.verdict{font-weight:600;padding:10px 14px;border-radius:8px;margin:10px 0}
+.verdict.good{background:var(--okbg);color:var(--ok)}.verdict.bad{background:var(--delbg);color:var(--del)}.verdict.meh{background:var(--modbg);color:var(--mod)}
+.statebox{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.statebox div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.log{font:12.5px/1.7 var(--mono);max-height:220px;overflow:auto;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.log .fut{color:var(--faint)}
+.step{display:grid;grid-template-columns:44px 1fr;gap:14px;margin:12px 0}
+.step .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--mono);border:2px solid var(--accent);color:var(--accent)}
+.kc{border-left:3px solid var(--inf)}
+textarea{width:100%;min-height:64px;background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px;font:14px var(--sans)}
+select{font:inherit;font-size:14px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:5px 8px}
+.pill{font:12px var(--mono);color:var(--muted)}
+footer{margin-top:60px;color:var(--faint);font-size:13px}
+@media (max-width:960px){aside{transform:translateX(-100%);transition:transform .25s}aside.open{transform:none}main{margin-left:0;padding:28px 18px}#menuBtn{display:block}.grid2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+.fade{animation:fade .45s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+</style>
+</head>
+<body>
+<a class="skip" href="#c1">Przejdź do treści</a>
+<div id="progress" role="progressbar" aria-label="Postęp czytania" aria-valuemin="0" aria-valuemax="100"></div>
+<button id="menuBtn" aria-controls="side" aria-expanded="false">☰ Rozdziały</button>
+<aside id="side">
+  <div class="brand">Issue #30 · concurrency w CI<small>Teamable · przewodnik przed wdrożeniem</small></div>
+  <nav aria-label="Rozdziały"><ol>
+    <li><a href="#c1">Przegląd (BLUF)</a></li><li><a href="#c2">Pojęcia podstawowe</a></li><li><a href="#c3">Obecny system</a></li>
+    <li><a href="#c4">Problem i przyczyna</a></li><li><a href="#c5">Rozwiązanie</a></li><li><a href="#c6">Przed i po</a></li>
+    <li><a href="#c7">Symulator</a></li><li><a href="#c8">Decyzje i kompromisy</a></li><li><a href="#c9">Plan wdrożenia</a></li>
+    <li><a href="#c10">Weryfikacja</a></li><li><a href="#c11">Sprawdź się</a></li><li><a href="#c12">Model mentalny</a></li>
+  </ol></nav>
+  <button id="themeBtn" aria-label="Przełącz motyw">◐ Motyw</button>
+  <div class="legend">
+    <div><span class="tag t-ver">sprawdzone</span> w repo / na GitHubie</div>
+    <div><span class="tag t-new">proponowane</span> zmiana z taska</div>
+    <div><span class="tag t-inf">wniosek</span> moje rozumowanie</div>
+    <div><span class="tag t-ass">założenie</span> niesprawdzone</div>
+    <div><span class="tag t-open">otwarte</span> do decyzji</div>
+    <div><span class="tag t-del">ryzyko</span> co może pójść źle</div>
+  </div>
+</aside>
+<main>
+
+<section class="chapter" id="c1">
+  <div class="eyebrow">Rozdział 1 · BLUF</div>
+  <h1>Dwa merge’e, jeden <code>latest</code>, zły zwycięzca</h1>
+  <p class="lead">Gdy dwa przebiegi CI na <code>main</code> działają jednocześnie, oba wypychają obraz z etykietą <code>latest</code>. Wygrywa ten, który <em>skończy</em> później, a nie ten z nowszym kodem. Task #30 dodaje do <code>ci.yml</code> blok <code>concurrency</code>: na <code>main</code> przebiegi czekają w kolejce, na innych gałęziach nowy push anuluje stary przebieg.</p>
+  <div class="tldr"><h3>TL;DR</h3><ul>
+    <li><b>Problem:</b> 2026-11-24 run starszego commita (<code>2a13cef</code>, PR #22) skończył 26 s po runie nowszego (<code>628a71e</code>, PR #13), więc <code>latest</code> wskazał na starszy kod. <span class="tag t-ver">sprawdzone</span></li>
+    <li><b>Przyczyna:</b> <code>ci.yml</code> nie ogranicza współbieżności, a w GHCR obowiązuje „ostatni zapis wygrywa”.</li>
+    <li><b>Rozwiązanie:</b> 3 linie YAML: grupa per gałąź, <code>cancel-in-progress</code> tylko poza <code>main</code>. <span class="tag t-new">proponowane</span></li>
+    <li><b>Przy okazji:</b> poprawić uzasadnienie w planie Etapu 5 i w treści issue (wdrożenia nie czytają etykiet) i posprzątać lokalne gałęzie.</li>
+    <li><b>Zapamiętaj:</b> <em>kolejka chroni kolejność, anulowanie oszczędza minuty</em>.</li>
+  </ul></div>
+  <div class="grid2">
+    <div class="card"><h4 style="margin-top:0">Co się zmieni</h4><ul>
+      <li><code>ci.yml</code>: blok <code>concurrency</code> <span class="tag t-new">+3 linie</span></li>
+      <li>Plan Etapu 5: Task 4 bez twardej zależności od #30 <span class="tag t-mod">tekst</span></li>
+      <li>Treść issue #30: bez nieaktualnego uzasadnienia <span class="tag t-mod">tekst</span></li>
+      <li>Zmergowane gałęzie lokalne usunięte <span class="tag t-del">porządki</span></li></ul></div>
+    <div class="card"><h4 style="margin-top:0">Co bez zmian</h4><ul>
+      <li>Joby <code>frontend</code>, <code>backend</code>, <code>e2e</code>, <code>docker</code></li>
+      <li>Etykiety <code>:&lt;sha7&gt;</code> i <code>:latest</code> (tylko z <code>main</code>)</li>
+      <li><code>permissions: {}</code>, akcje przypięte po SHA, <code>--ignore-scripts</code></li>
+      <li>Kod aplikacji, testy, Dockerfile</li></ul></div>
+  </div>
+</section>
+
+<section class="chapter" id="c2">
+  <div class="eyebrow">Rozdział 2 · Fundamenty</div>
+  <h2>Pięć pojęć, od intuicji do szczegółów</h2>
+  <details open><summary>1. Przebieg workflow (run)</summary><div class="body">
+    <p><b>ELI5:</b> każdy push to nowe zamówienie w kuchni. Kucharze (runnery) gotują zamówienia równolegle, każde osobno.</p>
+    <p><b>Technicznie:</b> jedno zdarzenie (<code>push</code>, <code>pull_request</code>) uruchamia jeden run <code>ci.yml</code> z własnym <code>github.sha</code> i <code>github.ref</code>. Domyślnie runy są całkowicie niezależne.</p>
+    <p><b>U nas:</b> <code>on: push</code> bez filtrów + <code>pull_request</code>. Push na gałąź z PR-em daje <b>dwa</b> runy. <span class="tag t-ver">ci.yml:3-5</span></p>
+    <p class="pill">Granica analogii: GitHub nie gwarantuje żadnej kolejności zakończenia runów.</p>
+  </div></details>
+  <details><summary>2. Etykieta (tag) a digest</summary><div class="body">
+    <p><b>ELI5:</b> digest to odcisk palca obrazu. Etykieta to karteczka „najnowszy”, którą każdy może przykleić na inny obraz.</p>
+<pre>teamable-backend:latest ──► sha256:aaa…  <span class="c"># po push z runu A</span>
+teamable-backend:latest ──► sha256:bbb…  <span class="c"># po push z runu B: A znika z latest</span></pre>
+    <p><b>U nas:</b> Etap 5 wdraża <em>po digeście</em>, nigdy po etykiecie (plan, Global Constraints). Wyścig o <code>latest</code> dotyka więc ludzi i skryptów, które ciągną <code>:latest</code>, a nie wdrożeń. <span class="tag t-ver">sprawdzone</span></p>
+  </div></details>
+  <details><summary>3. Wyścig i „ostatni zapis wygrywa”</summary><div class="body">
+    <p><b>ELI5:</b> dwie osoby przepisują tę samą tablicę. Zostaje tekst tej, która skończyła później, nawet jeśli był starszy.</p>
+    <p><b>Technicznie:</b> wynik zależy od kolejności <em>zakończenia</em>. Rejestr nie porównuje wieku commitów: <em>last-writer-wins</em>.</p>
+    <p class="pill">Granica analogii: tablice są dwie (backend i frontend), zapisywane osobno, więc mogą się rozjechać.</p>
+  </div></details>
+  <details><summary>4. Grupa współbieżności</summary><div class="body">
+    <p><b>ELI5:</b> łazienka z jednym kluczem i <b>jednym krzesłem na korytarzu</b>. Nowo przybyły zabiera krzesło temu, kto czekał.</p>
+    <p><b>Technicznie</b> (dokumentacja GitHub Actions): w grupie działa najwyżej jeden run, a nowy czeka jako <code>pending</code>. Przy <code>queue: single</code> (domyślnie) czeka najwyżej jeden: nowy anuluje poprzedniego oczekującego. Nazwa grupy nie rozróżnia wielkości liter. <span class="tag t-ver">dokumentacja, 2026-11-29</span></p>
+  </div></details>
+  <details><summary>5. cancel-in-progress i queue</summary><div class="body">
+    <p><b>ELI5:</b> nowy gość wyprasza tego, kto jest w łazience.</p>
+    <p><b>Technicznie:</b> <code>cancel-in-progress: true</code> anuluje <em>działający</em> run. Może być wyrażeniem. <code>queue: max</code> pozwala czekać 100 runom, ale nie łączy się z <code>cancel-in-progress: true</code>. <span class="tag t-ver">dokumentacja</span></p>
+    <p><b>U nas:</b> <code>cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}</code>.</p>
+  </div></details>
+</section>
+
+<section class="chapter" id="c3">
+  <div class="eyebrow">Rozdział 3 · Obecny system</div>
+  <h2>Od merge’a do obrazu, dziś</h2>
+  <p>Kliknij węzeł albo naciśnij na nim Enter.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 900 300" role="img" aria-label="Merge, run ci.yml z jobami, push etykiet do GHCR, odbiorcy">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker></defs>
+    <g class="hot" tabindex="0" data-node="dev"><rect x="10" y="130" width="120" height="64" rx="9" fill="var(--panel2)" stroke="var(--line2)"/><text x="70" y="157" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="600">Merge PR</text><text x="70" y="176" text-anchor="middle" fill="var(--muted)" font-size="12">push na main</text></g>
+    <rect x="160" y="40" width="470" height="240" rx="12" fill="none" stroke="var(--line2)" stroke-dasharray="5 4"/>
+    <text x="175" y="62" fill="var(--muted)" font-size="12.5">ci.yml · jeden run na zdarzenie</text>
+    <g class="hot" tabindex="0" data-node="fe"><rect x="185" y="90" width="120" height="50" rx="8" fill="var(--panel2)" stroke="var(--line2)"/><text x="245" y="120" text-anchor="middle" fill="var(--text)" font-size="13.5">frontend</text></g>
+    <g class="hot" tabindex="0" data-node="be"><rect x="185" y="190" width="120" height="50" rx="8" fill="var(--panel2)" stroke="var(--line2)"/><text x="245" y="220" text-anchor="middle" fill="var(--text)" font-size="13.5">backend</text></g>
+    <g class="hot" tabindex="0" data-node="e2e"><rect x="345" y="140" width="110" height="50" rx="8" fill="var(--panel2)" stroke="var(--line2)"/><text x="400" y="170" text-anchor="middle" fill="var(--text)" font-size="13.5">e2e</text></g>
+    <g class="hot" tabindex="0" data-node="docker"><rect x="495" y="130" width="115" height="70" rx="8" fill="var(--panel2)" stroke="var(--mod)" stroke-width="2"/><text x="552" y="160" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">docker</text><text x="552" y="180" text-anchor="middle" fill="var(--mod)" font-size="11.5">push etykiet</text></g>
+    <g class="hot" tabindex="0" data-node="ghcr"><rect x="665" y="110" width="120" height="110" rx="10" fill="var(--panel2)" stroke="var(--line2)"/><text x="725" y="138" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="600">GHCR</text><text x="725" y="162" text-anchor="middle" fill="var(--muted)" font-size="12">:&lt;sha7&gt;</text><text x="725" y="184" text-anchor="middle" fill="var(--del)" font-size="12">:latest ⚠</text></g>
+    <g class="hot" tabindex="0" data-node="consumers"><rect x="810" y="120" width="82" height="90" rx="9" fill="var(--panel2)" stroke="var(--line2)"/><text x="851" y="160" text-anchor="middle" fill="var(--text)" font-size="12.5">Odbiorcy</text><text x="851" y="180" text-anchor="middle" fill="var(--muted)" font-size="11">README, T2</text></g>
+    <path d="M130 162L180 115M130 162L180 215M305 115L340 158M305 215L340 172M455 165L490 165M785 165L805 165" stroke="var(--muted)" fill="none" marker-end="url(#ar)"/>
+    <path d="M610 165L660 165" stroke="var(--mod)" stroke-width="2" marker-end="url(#ar)"/>
+    <text x="400" y="268" text-anchor="middle" fill="var(--faint)" font-size="12">needs: [frontend, backend] → e2e → docker</text>
+  </svg>
+  <div id="nodeInfo" class="card" aria-live="polite"><span class="pill">Wybierz węzeł…</span></div></div>
+  <div class="file">.github/workflows/ci.yml · skrót <span class="tag t-ver">sprawdzone</span></div>
+<pre><span class="k">on</span>:
+  <span class="k">push</span>:            <span class="c"># każda gałąź i tag</span>
+  <span class="k">pull_request</span>:
+<span class="k">permissions</span>: {}      <span class="c"># brak concurrency: runy niezależne</span>
+…
+            type=sha,prefix=
+            type=raw,value=latest,enable=<span class="e">{{is_default_branch}}</span>
+          <span class="k">push</span>: <span class="e">${{ github.ref == 'refs/heads/main' }}</span>
+      - <span class="k">name</span>: Build and push frontend   <span class="c"># osobny push, chwilę później</span></pre>
+  <table><tr><th>Wejście</th><th>Wyjście w GHCR</th></tr>
+    <tr><td><code>push</code> na <code>main</code>, sha <code>628a71e</code></td><td><code>teamable-backend:628a71e</code> + <code>:latest</code>, to samo dla frontendu</td></tr>
+    <tr><td>push na gałąź / <code>pull_request</code></td><td>nic (<code>push: false</code>)</td></tr></table>
+  <p>Czytelnicy <code>:latest</code>: <code>README.md:209</code> i lokalny smoke (plan Etapu 5, Task 2, Step 4). Wdrożenia (Task 5) biorą digesty z <code>needs.docker.outputs</code>. <span class="tag t-ver">sprawdzone</span></p>
+</section>
+
+<section class="chapter" id="c4">
+  <div class="eyebrow">Rozdział 4 · Analiza przyczyny</div>
+  <h2>Co się stało 2026-11-24</h2>
+  <div class="grid2">
+    <div class="callout ok"><strong>Oczekiwane</strong><code>latest</code> = <code>628a71e</code> (PR #13, nowszy).</div>
+    <div class="callout risk"><strong>Faktyczne</strong><code>latest</code> = <code>2a13cef</code> (PR #22, starszy). Etykiety SHA poprawne.</div>
+  </div>
+  <div class="diagram">
+  <svg viewBox="0 0 900 210" role="img" aria-label="Run 22 od 21:28:38 do 21:37:00, run 13 od 21:29:13 do 21:36:34">
+    <line x1="120" y1="170" x2="880" y2="170" stroke="var(--line2)"/>
+    <g font-size="11.5" fill="var(--faint)"><text x="120" y="190" text-anchor="middle">21:28</text><text x="242" y="190" text-anchor="middle">21:30</text><text x="364" y="190" text-anchor="middle">21:32</text><text x="486" y="190" text-anchor="middle">21:34</text><text x="608" y="190" text-anchor="middle">21:36</text><text x="730" y="190" text-anchor="middle">21:38</text></g>
+    <text x="10" y="64" fill="var(--text)" font-size="13" font-weight="600">PR #22</text><text x="10" y="80" fill="var(--muted)" font-size="11.5">2a13cef · starszy</text>
+    <rect x="159" y="50" width="510" height="26" rx="5" fill="var(--modbg)" stroke="var(--mod)"/>
+    <text x="10" y="124" fill="var(--text)" font-size="13" font-weight="600">PR #13</text><text x="10" y="140" fill="var(--muted)" font-size="11.5">628a71e · nowszy</text>
+    <rect x="195" y="110" width="448" height="26" rx="5" fill="var(--newbg)" stroke="var(--new)"/>
+    <circle cx="643" cy="123" r="6" fill="var(--new)"/><text x="600" y="104" text-anchor="end" fill="var(--new)" font-size="11.5">latest = 628a71e (21:36:34)</text>
+    <circle cx="669" cy="63" r="6" fill="var(--del)"/><text x="682" y="40" fill="var(--del)" font-size="11.5" font-weight="600">latest = 2a13cef ✗ (21:37:00)</text>
+    <line x1="669" y1="44" x2="669" y2="170" stroke="var(--del)" stroke-dasharray="3 3"/>
+  </svg>
+  <div class="cap">Źródło: <code>gh run list</code> <span class="tag t-ver">sprawdzone</span>. Według issue starszy obraz został wypchnięty później: backend 21:35:30 (nowszy 21:35:22), frontend 21:36:52 (nowszy 21:36:24).</div></div>
+  <h3>5 × „dlaczego”</h3><ol>
+    <li><code>latest</code> starszy, <b>bo</b> ostatni push etykiety przyszedł z runu <code>2a13cef</code>.</li>
+    <li>Ten run pushował ostatni, <b>bo</b> skończył później (czas runu waha się o minutę i więcej: cache, runnery, Testcontainers).</li>
+    <li>Działały naraz, <b>bo</b> merge’e przyszły w odstępie 35 s, a run trwa ~8 min.</li>
+    <li>GitHub pozwolił, <b>bo</b> <code>ci.yml</code> nie deklaruje grupy współbieżności.</li>
+    <li>Rejestr przyjął „cofnięcie”, <b>bo</b> push etykiety tylko przestawia wskaźnik.</li></ol>
+  <div class="callout"><strong>Przyczyna źródłowa</strong>Brak serializacji runów, które zapisują wspólny, zmienny stan. Naprawiamy punkt 4.</div>
+  <table><tr><th>Mechanizm</th><th>Czemu nie wystarcza</th></tr>
+    <tr><td><code>needs:</code></td><td>porządkuje joby w jednym runie, nie między runami</td></tr>
+    <tr><td><code>push</code> tylko z <code>main</code></td><td>oba runy są z <code>main</code></td></tr>
+    <tr><td><code>:&lt;sha7&gt;</code></td><td>unikalna, ale nie mówi, co jest „bieżące”</td></tr>
+    <tr><td>deploy po digeście</td><td>omija problem przy wdrożeniu, ale nie naprawia <code>latest</code></td></tr></table>
+  <p><b>Skutki:</b> <code>docker pull :latest</code> po cichu zwraca stary kod. <span class="tag t-inf">wniosek</span> backend i frontend mogą wskazywać różne commity. Zmarnowane minuty na gałęziach.</p>
+</section>
+
+<section class="chapter" id="c5">
+  <div class="eyebrow">Rozdział 5 · Rozwiązanie</div>
+  <h2>Jedna zmiana w kodzie, trzy w dokumentach i porządkach</h2>
+  <h3>Zmiana 1: <code>concurrency</code> <span class="tag t-new">proponowane</span></h3>
+  <div class="file">.github/workflows/ci.yml · z treści issue #30</div>
+<pre><span class="add"><span class="k">concurrency</span>:</span><span class="add">  <span class="k">group</span>: ci-<span class="e">${{ github.ref }}</span></span><span class="add">  <span class="k">cancel-in-progress</span>: <span class="e">${{ github.ref != 'refs/heads/main' }}</span></span></pre>
+  <div class="wwh">
+    <div>Co</div><div>Grupa na ref na poziomie workflow, warunkowe anulowanie.</div>
+    <div>Dlaczego</div><div>Dwa runy na <code>main</code> nie działają już naraz, więc <code>latest</code> zmienia się w kolejności merge’y.</div>
+    <div>Jak</div><div>Na <code>main</code> wyrażenie daje <code>false</code>, więc nowy run czeka. Gdzie indziej daje <code>true</code>, więc nowy run anuluje trwający.</div>
+    <div>Gdzie</div><div>Najwyższy poziom pliku, obok <code>permissions: {}</code>. Obejmuje wszystkie 4 joby.</div>
+    <div>Bez tego</div><div>Wyścig wraca przy merge’ach w odstępie krótszym niż ~8 min.</div>
+    <div>Weryfikacja</div><div>Kryteria z issue i label <code>org.opencontainers.image.revision</code> obrazu <code>:latest</code> = HEAD <code>main</code>.</div>
+  </div>
+  <p><b>Czemu nie job-level na <code>docker</code>?</b> Wtedy kolejność zależy od tego, kto pierwszy dojdzie do joba, czyli od tej samej loterii. Workflow-level ustawia kolejkę przy starcie runu. <span class="tag t-inf">wniosek</span></p>
+  <table><tr><th>Przypadek brzegowy</th><th>Wynik</th></tr>
+    <tr><td>3 merge’e w minutę (A, B, C)</td><td>A działa, B czeka, C <b>anuluje B</b>. <code>latest</code> = C, ale obrazu <code>:B</code> nie będzie.</td></tr>
+    <tr><td>Push na gałąź z PR-em</td><td>Grupy <code>ci-refs/heads/…</code> i <code>ci-refs/pull/N/merge</code> są różne, więc runy nie anulują się nawzajem.</td></tr>
+    <tr><td>Re-run starego runu</td><td>Cofa <code>latest</code>. #30 przed tym nie chroni. <span class="tag t-del">ryzyko</span></td></tr>
+    <tr><td>Etap 5: <code>deploy-&lt;env&gt;</code></td><td>Inna nazwa grupy, więc bez zakleszczenia. <span class="tag t-inf">wniosek</span></td></tr></table>
+  <h3>Zmiana 2: plan Etapu 5 <span class="tag t-mod">tekst</span></h3>
+  <div class="file">docs/superpowers/plans/2026-06-17-etap5-wdrozenia.md:39 i :314</div>
+<pre><span class="rem">| 4 | 3, #30 | sign potrzebuje środowiska signing; concurrency (#30), żeby dwa przebiegi main nie ścigały się o latest i o kolejność podpisów |</span><span class="add">| 4 | 3 | sign potrzebuje środowiska signing; #30 zalecane, nie blokuje |</span></pre>
+  <p class="pill">Nowe brzmienie jest ilustracyjne.</p>
+  <p>Powód: deploy bierze digesty, nie etykiety, a podpis cosign jest per digest. <span class="tag t-ver">sprawdzone</span></p>
+  <div class="callout open"><strong>Do przemyślenia</strong>Bez #30 dwa runy na <code>main</code> mogą dojść do <code>deploy-dev</code> w odwróconej kolejności i wtedy dev skończy na starszym commicie. Może zamiast „nie blokuje” lepiej wpisać powód „kolejność wdrożeń dev/staging”. <span class="tag t-inf">wniosek</span></div>
+  <h3>Zmiana 3: treść issue #30 <span class="tag t-mod">tekst</span></h3>
+  <p>Usunąć zdanie „W Etapie 5 wdrożenie mogłoby wziąć starszy obraz” i kryterium „Zrobione przed Etapem 5”. Zostaje wyścig o <code>latest</code>.</p>
+  <h3>Zmiana 4: gałęzie lokalne <span class="tag t-del">porządki</span></h3>
+  <p><code>-d</code>: <code>build/node-24</code>, <code>chore/graphify</code>, <code>ci/dependabot-tuning</code>, <code>ci/harden-followup</code>, <code>ci/harden-workflows</code>, <code>docs/adr-0014-accepted</code>, <code>docs/etap5-spec</code>, <code>docs/stuck-commits-check</code>, <code>pr14-fix</code>, <code>refactor/backend-layering</code>. <code>-D</code>: <code>docs/etap5-spec-rewrite</code> (po sprawdzeniu <code>git cherry</code>). <code>review/etap1-4</code> zostaje (#5, #31). <span class="tag t-ver">git branch --merged</span></p>
+</section>
+
+<section class="chapter" id="c6">
+  <div class="eyebrow">Rozdział 6 · Porównanie</div>
+  <h2>Przed i po</h2>
+  <table><tr><th>Zachowanie</th><th>Przed</th><th>Po</th></tr>
+    <tr><td>2 merge’e w 35 s</td><td>runy naraz, <code>latest</code> losowy</td><td>drugi czeka, <code>latest</code> = drugi</td></tr>
+    <tr><td>Merge → obraz</td><td>~8 min</td><td>do ~16 min, gdy ktoś jest w kolejce</td></tr>
+    <tr><td>2 pushe na gałąź PR-a</td><td>4 pełne runy</td><td>pierwsza para ⊘ cancelled</td></tr>
+    <tr><td>Obraz <code>:sha</code></td><td>dla każdego commita</td><td>przy serii merge’y tylko dla pierwszego i ostatniego <span class="tag t-mod">zmiana</span></td></tr></table>
+</section>
+
+<section class="chapter" id="c7">
+  <div class="eyebrow">Rozdział 7 · Przykłady interaktywne</div>
+  <h2>Symulator przebiegów na main</h2>
+  <div class="callout inf"><strong>Model edukacyjny</strong>Push <code>latest</code> liczony na końcu runu. Kolejka działa według dokumentacji GitHuba.</div>
+  <div class="sim-controls"><span class="pill">Scenariusz:</span>
+    <button data-preset="race">Wyścig z 24.11</button><button data-preset="three">3 szybkie merge’e</button>
+    <button data-preset="rerun">Re-run starego runu</button><button data-preset="calm">Spokojny dzień</button></div>
+  <div class="sim-controls"><span class="pill">Konfiguracja:</span><div class="seg" id="modeSeg">
+    <button data-mode="none" aria-pressed="false">brak (dziś)</button><button data-mode="single" aria-pressed="true">kolejka (#30)</button>
+    <button data-mode="max" aria-pressed="false">queue: max</button><button data-mode="cancel" aria-pressed="false">cancel zawsze</button></div></div>
+  <table class="rows"><thead><tr><th>Run</th><th>Commit</th><th>Start [s]</th><th>Czas [s]</th><th></th></tr></thead><tbody id="rowsBody"></tbody></table>
+  <button id="addRow">+ dodaj merge</button>
+  <div class="diagram"><svg id="gantt" viewBox="0 0 900 200" role="img" aria-label="Wykres przebiegów"></svg></div>
+  <label for="tSlider" class="pill">Czas: <b id="tLabel">0 s</b> (przesuń suwak, żeby śledzić stan krok po kroku)</label>
+  <input type="range" id="tSlider" min="0" max="1000" value="0">
+  <div class="statebox" id="stateBox" aria-live="polite"></div>
+  <div id="verdict" class="verdict" aria-live="polite"></div>
+  <div class="log" id="evLog"></div>
+  <p class="pill">Legenda: kreskowanie = pending · niebieski = działa · zielona kropka = końcowy latest · × = anulowany. Spróbuj: wyścig „brak” ↔ „kolejka”; 3 merge’e „kolejka” ↔ „queue: max”; re-run.</p>
+  <h3>Kalkulator wyrażenia</h3>
+  <div class="card"><div class="sim-controls"><label for="evSel" class="pill">Zdarzenie:</label>
+    <select id="evSel"><option value="refs/heads/main">push na main</option><option value="refs/heads/ci/concurrency">push na ci/concurrency</option><option value="refs/pull/62/merge">pull_request #62</option><option value="refs/tags/v0.5.0">tag v0.5.0</option><option value="custom">własny ref…</option></select>
+    <input id="refIn" aria-label="Własny ref" placeholder="refs/heads/…" style="display:none" class="rows"></div>
+    <pre id="exprOut" aria-live="polite"></pre></div>
+</section>
+
+<section class="chapter" id="c8">
+  <div class="eyebrow">Rozdział 8 · Kompromisy</div>
+  <h2>Decyzje i alternatywy</h2>
+  <table><tr><th>Opcja</th><th>Za</th><th>Przeciw</th><th>Kiedy lepsza</th></tr>
+    <tr><td><b>Workflow-level</b> <span class="tag t-new">wybrane</span></td><td>kolejność zdarzeń, jedno miejsce</td><td>czeka cały run</td><td>teraz</td></tr>
+    <tr><td>Job-level na <code>docker</code></td><td>testy równolegle</td><td>loteria wraca</td><td>bardzo długie testy</td></tr>
+    <tr><td>Bez <code>latest</code></td><td>znika wspólny stan</td><td>zmienia README i smoke T2</td><td>gdy nikt nie używa <code>:latest</code></td></tr>
+    <tr><td><code>queue: max</code></td><td>obraz dla każdego commita</td><td>długa kolejka</td><td>audyt, bisect po obrazach</td></tr></table>
+  <p><b>Nazwa <code>ci-</code></b> zamiast <code>github.workflow</code>: działa tak samo przy jednym workflow i nie koliduje z <code>deploy-&lt;env&gt;</code>. <span class="tag t-inf">wniosek</span></p>
+  <p><b>Anulowanie na gałęziach:</b> w PR-ze pojawią się runy ⊘. Ruleset z #26 powinien patrzeć tylko na HEAD. <span class="tag t-ass">założenie</span></p>
+  <div class="callout warn"><strong>Etap 5</strong>Przy <code>queue: single</code> pominięty commit nie trafi na dev/staging. <span class="tag t-inf">wniosek</span></div>
+</section>
+
+<section class="chapter" id="c9">
+  <div class="eyebrow">Rozdział 9 · Mapa drogowa</div>
+  <h2>Kroki</h2>
+  <div class="step"><div class="n">0</div><div class="card" style="margin:0">Gałąź <code>ci/concurrency</code> od <code>main@053114d</code>. <span class="tag t-ver">gotowe</span> Issue #30 na tablicy: In progress.</div></div>
+  <div class="step"><div class="n">1</div><div class="card" style="margin:0"><code>ci.yml</code>: blok <code>concurrency</code>. <span class="tag t-del">ryzyko</span> literówka w wyrażeniu i workflow nie wystartuje.</div></div>
+  <div class="step"><div class="n">2</div><div class="card" style="margin:0">Plan Etapu 5, linie 39 i 314. <span class="tag t-open">otwarte</span> treść uzasadnienia.</div></div>
+  <div class="step"><div class="n">3</div><div class="card" style="margin:0">Commit <code>ci: …</code>, push, PR z <code>Closes #30</code>. Push to pierwszy test anulowania.</div></div>
+  <div class="step"><div class="n">4</div><div class="card" style="margin:0"><code>gh issue edit 30</code>, z akceptacją treści. Tablica: In review.</div></div>
+  <div class="step"><div class="n">5</div><div class="card" style="margin:0">Sprzątanie gałęzi lokalnych, poza PR-em.</div></div>
+  <div class="step"><div class="n">6</div><div class="card" style="margin:0">Po merge’u: sprawdzić label <code>revision</code> obrazów <code>:latest</code>.</div></div>
+  <p>Kod przed tekstem, bo tekst opisuje kod. Issue edytujemy razem z PR-em. Sprzątanie jest niezależne, więc na koniec.</p>
+</section>
+
+<section class="chapter" id="c10">
+  <div class="eyebrow">Rozdział 10 · Weryfikacja</div>
+  <h2>Dowody na GitHubie</h2>
+  <table><tr><th>Ryzyko</th><th>Test</th><th>Oczekiwany wynik</th></tr>
+    <tr><td>Składnia</td><td>push gałęzi (<code>actionlint</code> nie jest zainstalowany <span class="tag t-ver">sprawdzone</span>)</td><td>run startuje</td></tr>
+    <tr><td>Anulowanie na gałęzi</td><td>2 pushe w odstępie &lt; 1 min</td><td>pierwszy run <code>push</code> cancelled</td></tr>
+    <tr><td>Kolejka na main</td><td>2 szybkie merge’e</td><td>drugi run pending</td></tr>
+    <tr><td><code>latest</code> poprawny</td><td><code>docker buildx imagetools inspect …:latest</code></td><td><code>revision</code> = <code>git rev-parse origin/main</code> (backend i frontend)</td></tr>
+    <tr><td>Wartość brzegowa</td><td>paczka Dependabota</td><td>środkowy run cancelled</td></tr></table>
+  <div class="callout"><span class="tag t-ass">założenie</span> label <code>revision</code> ustawia <code>metadata-action</code>. Nie sprawdziłem tego na obrazie.</div>
+</section>
+
+<section class="chapter" id="c11">
+  <div class="eyebrow">Rozdział 11 · Active Recall</div>
+  <h2>Sprawdź się</h2>
+  <div id="quiz"></div>
+  <div class="card kc"><h4 style="margin-top:0">Teach-back</h4>
+    <p>Wytłumacz w 5 zdaniach koledze: czym jest <code>latest</code>, czemu się cofnął, co robi grupa, czemu <code>main</code> zachowuje się inaczej i czego #30 nie rozwiązuje.</p>
+    <textarea aria-label="Twoje wyjaśnienie"></textarea>
+    <details><summary>Wzorzec</summary><div class="body"><p><code>latest</code> to ruchomy wskaźnik, który przestawia każdy run na <code>main</code>. Przy dwóch równoległych runach wygrał ten, który skończył później, czyli starszy commit. Grupa <code>concurrency</code> pozwala działać najwyżej jednemu runowi na gałąź. Na <code>main</code> kolejne czekają, więc <code>latest</code> idzie w kolejności merge’y, a na gałęziach nowy push anuluje stary run. #30 nie chroni przed „Re-run” starego runu, a przy serii merge’y środkowe commity nie dostaną obrazu.</p></div></details></div>
+</section>
+
+<section class="chapter" id="c12">
+  <div class="eyebrow">Rozdział 12 · Model mentalny</div>
+  <h2>Całość</h2>
+  <div class="diagram"><svg viewBox="0 0 900 260" role="img" aria-label="Zdarzenie, ref, grupa, kolejka na main, anulowanie na innych">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker></defs>
+    <rect x="20" y="100" width="130" height="56" rx="9" fill="var(--panel2)" stroke="var(--line2)"/><text x="85" y="133" text-anchor="middle" fill="var(--text)" font-size="13.5">Zdarzenie</text>
+    <rect x="200" y="100" width="150" height="56" rx="9" fill="var(--panel2)" stroke="var(--line2)"/><text x="275" y="133" text-anchor="middle" fill="var(--text)" font-size="13.5">github.ref</text>
+    <rect x="400" y="100" width="160" height="56" rx="9" fill="var(--newbg)" stroke="var(--new)"/><text x="480" y="124" text-anchor="middle" fill="var(--text)" font-size="13">ci-&lt;ref&gt;</text><text x="480" y="143" text-anchor="middle" fill="var(--muted)" font-size="11.5">≤1 działa, ≤1 czeka</text>
+    <rect x="620" y="30" width="250" height="70" rx="9" fill="var(--okbg)" stroke="var(--ok)"/><text x="745" y="70" text-anchor="middle" fill="var(--text)" font-size="13.5">main → kolejka → latest OK</text>
+    <rect x="620" y="160" width="250" height="70" rx="9" fill="var(--modbg)" stroke="var(--mod)"/><text x="745" y="200" text-anchor="middle" fill="var(--text)" font-size="13.5">inne → anuluj stary run</text>
+    <path d="M150 128H195M350 128H395M560 120L615 70M560 136L615 190" stroke="var(--muted)" fill="none" marker-end="url(#ar2)"/>
+  </svg></div>
+  <h3>Pytania otwarte</h3><ol>
+    <li><span class="tag t-open">otwarte</span> Plan Etapu 5: tylko zdjąć zależność czy przepisać powód (kolejność wdrożeń dev/staging)?</li>
+    <li><span class="tag t-open">otwarte</span> <code>queue: single</code> czy <code>max</code>?</li>
+    <li><span class="tag t-open">otwarte</span> Dopisać do README, że <code>latest</code> to „ostatni zakończony run”?</li>
+    <li><span class="tag t-open">otwarte</span> <code>docs/etap5-spec-rewrite</code>: najpierw <code>git cherry</code>.</li></ol>
+  <h3>Słowniczek</h3><table>
+    <tr><td>run</td><td>jedno wykonanie workflow</td></tr><tr><td><code>github.ref</code></td><td>ref, który wywołał run</td></tr>
+    <tr><td>grupa</td><td>kolejka: 1 działa, ≤1 czeka</td></tr><tr><td>pending</td><td>run czeka na grupę</td></tr>
+    <tr><td>etykieta</td><td>ruchomy wskaźnik</td></tr><tr><td>digest</td><td>niezmienny skrót obrazu</td></tr></table>
+  <footer>2026-11-29 · gałąź ci/concurrency (main@053114d) · źródła: ci.yml, issue #30/#31, plan Etapu 5, gh run list, dokumentacja GitHub Actions.</footer>
+</section>
+</main>
+<script>
+(function(){
+var root=document.documentElement;
+try{var sv=localStorage.getItem('t30-theme');if(sv)root.dataset.theme=sv;}catch(e){}
+document.getElementById('themeBtn').onclick=function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('t30-theme',root.dataset.theme);}catch(e){}};
+var side=document.getElementById('side'),mb=document.getElementById('menuBtn');
+mb.onclick=function(){mb.setAttribute('aria-expanded',side.classList.toggle('open'));};
+side.addEventListener('click',function(e){if(e.target.closest('a'))side.classList.remove('open');});
+var bar=document.getElementById('progress');
+function sc(){var h=document.documentElement,p=h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0;bar.style.width=p+'%';bar.setAttribute('aria-valuenow',Math.round(p));}
+document.addEventListener('scroll',sc,{passive:true});sc();
+})();
+</script>
+<script>
+var io;(function(){
+var links={};document.querySelectorAll('nav a').forEach(function(a){links[a.getAttribute('href').slice(1)]=a;});
+io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){for(var k in links){links[k].classList.remove('active');links[k].removeAttribute('aria-current');}var l=links[en.target.id];if(l){l.classList.add('active');l.setAttribute('aria-current','true');}}});},{rootMargin:'-30% 0px -65% 0px'});
+document.querySelectorAll('section.chapter').forEach(function(s){io.observe(s);});
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var info={dev:['Merge PR','Zdarzenie push na refs/heads/main. Dwa merge’e to dwa niezależne runy.','ci.yml:3-5'],
+fe:['frontend','lint, prettier, typy, testy, build','ci.yml'],be:['backend','Jak frontend + Testcontainers, czas trwania najbardziej zmienny','ci.yml'],
+e2e:['e2e','Playwright, needs: [frontend, backend]','ci.yml'],docker:['docker: tu jest wyścig','Pushuje backend, potem frontend, z etykietami sha i latest (tylko na main).','ci.yml, job docker'],
+ghcr:['GHCR','last-writer-wins: :sha7 jest unikalna, :latest współdzielona','spec Etapu 5, l. 72-73'],consumers:['Odbiorcy :latest','README.md:209, smoke T2. Deploy z Etapu 5 używa digestów.','plan Etapu 5']};
+var ni=document.getElementById('nodeInfo');
+document.querySelectorAll('.hot').forEach(function(g){var d=info[g.dataset.node];g.setAttribute('role','button');g.setAttribute('aria-label',d[0]);
+function show(){ni.innerHTML='<b>'+d[0]+'</b><p style="margin:4px 0">'+d[1]+'</p><span class="tag t-ver">'+d[2]+'</span>';ni.classList.remove('fade');void ni.offsetWidth;ni.classList.add('fade');}
+g.onclick=show;g.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};});
+
+var presets={race:[['PR #22','2a13cef',0,502],['PR #13','628a71e',35,441]],three:[['A','aaa1111',0,480],['B','bbb2222',40,470],['C','ccc3333',90,450]],
+rerun:[['A','aaa1111',0,480],['B','bbb2222',60,450],['Re-run A','aaa1111',1100,470]],calm:[['A','aaa1111',0,480],['B','bbb2222',900,470]]};
+function load(p){return presets[p].map(function(r){return {run:r[0],commit:r[1],t:r[2],d:r[3]};});}
+var rows=load('race'),mode='single',last,body=document.getElementById('rowsBody'),slider=document.getElementById('tSlider');
+function renderRows(){body.innerHTML='';rows.forEach(function(r,i){var tr=document.createElement('tr'),n=i+1;
+tr.innerHTML='<td><input class="w" aria-label="Run '+n+'" value="'+esc(r.run)+'"></td><td><input class="w" aria-label="Commit '+n+'" value="'+esc(r.commit)+'"></td><td><input type="number" min="0" step="5" aria-label="Start '+n+'" value="'+r.t+'"></td><td><input type="number" min="30" step="5" aria-label="Czas '+n+'" value="'+r.d+'"></td><td><button aria-label="Usuń run '+n+'">✕</button></td>';
+var ins=tr.querySelectorAll('input');ins[0].oninput=function(){r.run=this.value;sim();};ins[1].oninput=function(){r.commit=this.value.trim()||'?';sim();};
+ins[2].oninput=function(){r.t=Math.max(0,+this.value||0);sim();};ins[3].oninput=function(){r.d=Math.max(30,+this.value||30);sim();};
+tr.querySelector('button').onclick=function(){if(rows.length>1){rows.splice(i,1);renderRows();sim();}};body.appendChild(tr);});}
+document.getElementById('addRow').onclick=function(){var lt=rows.reduce(function(m,r){return Math.max(m,r.t);},0),n=rows.length+1,L=String.fromCharCode(64+Math.min(n,26));
+rows.push({run:L,commit:(L+L+L).toLowerCase()+n+n+n+n,t:lt+30,d:420+5*Math.round(Math.random()*24)});renderRows();sim();};
+document.querySelectorAll('[data-preset]').forEach(function(b){b.onclick=function(){rows=load(b.dataset.preset);renderRows();sim(true);};});
+document.querySelectorAll('#modeSeg button').forEach(function(b){b.onclick=function(){mode=b.dataset.mode;document.querySelectorAll('#modeSeg button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});sim(true);};});
+function schedule(input,mode){
+var rs=input.map(function(r,i){return {i:i,run:r.run,commit:r.commit,arrive:r.t,dur:r.d,start:null,end:null,cancelled:null};}).sort(function(a,b){return a.arrive-b.arrive||a.i-b.i;}),ev=[];
+function fin(r){ev.push([r.end,r.run+' koniec → push latest = '+r.commit]);}
+if(mode==='none'){rs.forEach(function(r){r.start=r.arrive;r.end=r.arrive+r.dur;ev.push([r.arrive,r.run+' start']);fin(r);});}
+else if(mode==='cancel'){var cur=null;rs.forEach(function(r){if(cur&&cur.end>r.arrive){cur.cancelled=r.arrive;cur.end=null;ev.push([r.arrive,cur.run+' anulowany przez '+r.run]);}r.start=r.arrive;r.end=r.arrive+r.dur;ev.push([r.arrive,r.run+' start']);cur=r;});rs.forEach(function(r){if(r.end!=null)fin(r);});}
+else{var run=null,q=[],k=0,g=0;while((k<rs.length||run||q.length)&&g++<2000){var na=k<rs.length?rs[k].arrive:Infinity,ne=run?run.end:Infinity;
+if(ne<=na){fin(run);var t=run.end;run=null;if(q.length){run=q.shift();run.start=t;run.end=t+run.dur;ev.push([t,run.run+' start (z kolejki)']);}}
+else{var r=rs[k++],ta=r.arrive;if(!run){run=r;r.start=ta;r.end=ta+r.dur;ev.push([ta,r.run+' start']);}
+else{if(mode==='single'&&q.length){var p=q.pop();p.cancelled=ta;ev.push([ta,p.run+' (pending) anulowany, zastępuje go '+r.run]);}q.push(r);ev.push([ta,r.run+' czeka (pending)']);}}}}
+ev.sort(function(a,b){return a[0]-b[0];});return {rs:rs,ev:ev};}
+function fmt(s){s=Math.round(s);return s>=60?Math.floor(s/60)+' min '+(s%60)+' s':s+' s';}
+function finalLatest(){var d=last.rs.filter(function(r){return r.end!=null;}).sort(function(a,b){return a.end-b.end;});return d[d.length-1]||null;}
+function sim(toEnd){last=schedule(rows,mode);var maxT=Math.max.apply(null,last.rs.map(function(r){return (r.end!=null?r.end:(r.cancelled!=null?r.cancelled:r.arrive))+30;}));
+slider.max=maxT;if(toEnd||+slider.value>maxT)slider.value=maxT;draw(maxT);update();}
+function draw(maxT){var svg=document.getElementById('gantt'),rs=last.rs,L=110,W=880,rh=40,top=16,H=top+rs.length*rh+34;svg.setAttribute('viewBox','0 0 900 '+H);
+var x=function(t){return L+(W-L)*t/maxT;},s='<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--modbg)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--mod)" stroke-width="2.5"/></pattern></defs>';
+var st=maxT>1500?300:maxT>600?120:60;for(var gg=0;gg<=maxT;gg+=st)s+='<line x1="'+x(gg)+'" y1="'+top+'" x2="'+x(gg)+'" y2="'+(H-26)+'" stroke="var(--line)"/><text x="'+x(gg)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="var(--faint)">'+(gg/60)+' min</text>';
+var f=finalLatest();rs.forEach(function(r,j){var y=top+j*rh+6;
+s+='<text x="8" y="'+(y+13)+'" font-size="12.5" fill="var(--text)" font-weight="600">'+esc(r.run)+'</text><text x="8" y="'+(y+27)+'" font-size="11" fill="var(--muted)">'+esc(r.commit)+'</text>';
+var we=r.start!=null?r.start:(r.cancelled!=null?r.cancelled:r.arrive);if(we>r.arrive)s+='<rect x="'+x(r.arrive)+'" y="'+(y+4)+'" width="'+(x(we)-x(r.arrive))+'" height="20" rx="4" fill="url(#hatch)"/>';
+if(r.start!=null){var e=r.end!=null?r.end:r.cancelled;s+='<rect x="'+x(r.start)+'" y="'+(y+4)+'" width="'+Math.max(2,x(e)-x(r.start))+'" height="20" rx="4" fill="var(--newbg)" stroke="var(--new)"/>';}
+if(r.cancelled!=null)s+='<text x="'+x(r.cancelled)+'" y="'+(y+20)+'" text-anchor="middle" font-size="18" font-weight="700" fill="var(--del)">×</text>';
+if(r.end!=null){var w=f===r;s+='<circle cx="'+x(r.end)+'" cy="'+(y+14)+'" r="'+(w?7:5)+'" fill="'+(w?'var(--ok)':'var(--faint)')+'"/>'+(w?'<text x="'+(x(r.end)-10)+'" y="'+(y+18)+'" text-anchor="end" font-size="11.5" fill="var(--ok)" font-weight="700">latest</text>':'');}});
+s+='<line id="cursor" x1="'+L+'" y1="'+top+'" x2="'+L+'" y2="'+(H-26)+'" stroke="var(--accent)" stroke-width="2"/>';svg.innerHTML=s;svg._x=x;}
+function update(){var t=+slider.value,rs=last.rs,svg=document.getElementById('gantt');document.getElementById('tLabel').textContent=fmt(t);
+var c=svg.querySelector('#cursor');if(c){c.setAttribute('x1',svg._x(t));c.setAttribute('x2',svg._x(t));}
+var la=null,h=rs.map(function(r){var s;if(t<r.arrive)s='<span style="color:var(--faint)">jeszcze nie ma</span>';else if(r.cancelled!=null&&t>=r.cancelled)s='<span style="color:var(--del)">anulowany</span>';
+else if(r.start==null||t<r.start)s='<span style="color:var(--mod)">pending</span>';else if(r.end!=null&&t>=r.end)s='<span style="color:var(--ok)">zakończony</span>';else s='<span style="color:var(--new)">działa</span>';
+if(r.end!=null&&t>=r.end&&(!la||r.end>=la.end))la=r;return '<div><b>'+esc(r.run)+'</b> <span class="pill">'+esc(r.commit)+'</span><br>'+s+'</div>';}).join('');
+h+='<div style="border-color:var(--accent)"><b>:latest teraz</b><br>'+(la?esc(la.commit):'<span style="color:var(--faint)">poprzedni</span>')+'</div>';document.getElementById('stateBox').innerHTML=h;
+document.getElementById('evLog').innerHTML=last.ev.map(function(e){return '<div class="'+(e[0]<=t?'':'fut')+'">'+fmt(e[0])+' · '+esc(e[1])+'</div>';}).join('');
+var ord={},n=0;rs.forEach(function(r){if(!(r.commit in ord))ord[r.commit]=n++;});var newest=Object.keys(ord).reduce(function(a,b){return ord[a]>ord[b]?a:b;});
+var f=finalLatest(),v=document.getElementById('verdict'),built={};rs.forEach(function(r){if(r.end!=null)built[r.commit]=1;});var miss=Object.keys(ord).filter(function(k){return !built[k];});
+if(!f){v.className='verdict meh';v.textContent='Żaden run się nie zakończył.';}
+else if(f.commit===newest){v.className='verdict '+(miss.length?'meh':'good');v.textContent='✓ Końcowe latest = '+f.commit+' (najnowszy).'+(miss.length?' Brak obrazu :sha dla: '+miss.join(', ')+'.':' Każdy commit ma obraz :sha.');}
+else{v.className='verdict bad';v.textContent='✗ Końcowe latest = '+f.commit+', a najnowszy to '+newest+'. latest cofnięty!';}}
+slider.oninput=update;renderRows();sim(true);
+var sel=document.getElementById('evSel'),ri=document.getElementById('refIn'),out=document.getElementById('exprOut');
+function calc(){var cu=sel.value==='custom';ri.style.display=cu?'inline-block':'none';var ref=cu?(ri.value.trim()||'refs/heads/moja-galaz'):sel.value,cn=ref!=='refs/heads/main';
+out.innerHTML='github.ref         = <span class="s">'+esc(ref)+'</span>\nconcurrency.group  = <span class="s">ci-'+esc(ref)+'</span>\ncancel-in-progress = <span class="e">'+cn+'</span>\npush do GHCR       = '+(cn?'nie':'tak (:sha7 + :latest)')+'\n<span class="c"># '+(cn?'nowy run anuluje trwający':'nowy run czeka; kolejny zastępuje oczekującego')+'</span>';}
+sel.onchange=calc;ri.oninput=calc;calc();
+var Q=[['Przewidź','A o 0:00, B o 0:40, C o 1:30, run ~8 min, konfiguracja z #30. Które commity dostaną obraz i co pokaże latest?','A i C. Gdy przychodzi C, B jest pending, więc zostaje anulowany (queue: single). latest = C.'],
+['Przyczyna','Czemu etykiety SHA były poprawne, a latest nie?','Etykieta SHA jest unikalna. latest jest współdzielona przez wszystkie runy, więc działa last-writer-wins.'],
+['Kompromis','Czemu nie cancel-in-progress: true na main?','Strumień merge’y mógłby anulować każdy run przed jobem docker i wtedy nie powstałby żaden obraz. Kolejka gwarantuje, że run, który już ruszył, skończy.'],
+['Brzeg','Push na gałąź z PR-em: ile runów i czy się anulują?','Dwa, w różnych grupach (refs/heads/… i refs/pull/N/merge), więc się nie anulują.'],
+['Alternatywa','Concurrency tylko na jobie docker?','Kolejność zależy wtedy od tego, kto pierwszy dojdzie do joba, więc loteria wraca.'],
+['Granice','Czy po #30 latest zawsze = HEAD main?','Nie. Re-run starego runu go cofnie, padnięty run zostawia poprzedni obraz, a do chwili pushu latest wskazuje stary obraz.'],
+['Systemowo','Czemu #30 nie blokuje Task 4?','Deploy używa digestów, a podpisy są per digest. Zostaje kolejność wdrożeń dev, którą #30 też porządkuje.'],
+['Weryfikacja','Jak sprawdzić latest po merge’u?','Label org.opencontainers.image.revision porównać z git rev-parse origin/main, osobno dla backendu i frontendu.']];
+var qz=document.getElementById('quiz');Q.forEach(function(q,i){var d=document.createElement('div');d.className='card kc';
+d.innerHTML='<span class="tag t-inf">'+q[0]+'</span><p><b>'+(i+1)+'.</b> '+q[1]+'</p><textarea aria-label="Odpowiedź '+(i+1)+'"></textarea><details><summary>Pokaż odpowiedź</summary><div class="body"><p>'+q[2]+'</p></div></details>';qz.appendChild(d);});
+})();
+</script>
+</body>
+</html>
