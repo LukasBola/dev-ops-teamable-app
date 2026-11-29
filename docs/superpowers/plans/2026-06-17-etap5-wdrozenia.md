@@ -36,7 +36,7 @@
   |---|---|---|
   | 1, 2 | — | kod i lokalny test nie potrzebują klucza podpisującego |
   | 3 | ochrona `main` (#26) | przed zapisaniem klucza sprawdzić wymaganie PR, zielonego CI i ograniczenie obejść; przed wydaniem ograniczyć tworzenie, zmianę i usuwanie tagów `v*` do uprawnionych wydawców |
-  | 4 | 3, #30 | `sign` potrzebuje środowiska `signing` z kluczem; `concurrency` na poziomie workflow (#30), żeby dwa przebiegi `main` nie ścigały się o `latest` i o kolejność podpisów |
+  | 4 | 3 | `sign` potrzebuje środowiska `signing` z kluczem; zalecane wcześniej `concurrency` na poziomie workflow (#30), żeby dwa przebiegi `main` nie ścigały się o `latest` (podpisy są per digest, więc kolejność przebiegów ich nie dotyczy) |
   | 5 | 1, 2, 3, 4 | wdrożenie potrzebuje środowisk z sekretami, compose, testu dymnego i podpisów do weryfikacji |
   | 6 | 5 | joby tylko na tagach `v*`; bez sensu przed działającym staging |
   | 7, 8 | 6 | dokumentacja i pierwsze wydanie |
@@ -311,7 +311,7 @@ Wynik poleceń `Expected` z kroków 1–3 i 5 (nazwy środowisk, zmiennych i sek
 - Create: `cosign.pub` (z Task 3)
 
 **Interfaces:**
-- Consumes: środowisko `signing` z sekretami `COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD` (Task 3); `concurrency` w `ci.yml` (#30).
+- Consumes: środowisko `signing` z sekretami `COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD` (Task 3); zalecane: `concurrency` w `ci.yml` (#30).
 - Produces: outputy joba `docker`: `backend-digest`, `frontend-digest`; na `main` obrazy `:<sha7>` w GHCR, każdy digest podpisany keyless i kluczem przez job `sign`; na tagach `v*` oba joby pominięte. Job `sign` jest punktem, od którego zależą `deploy-*` (Task 5).
 
 - [ ] **Step 1: Zmień job `docker`**
