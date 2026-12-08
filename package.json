@@ -22,12 +22,12 @@
     ]
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.0.2",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.1",
-    "oxlint": "^1.94.0",
+    "lint-staged": "^17.6.3",
+    "oxlint": "^1.96.0",
     "prettier": "^3.10.1"
   }
 }
