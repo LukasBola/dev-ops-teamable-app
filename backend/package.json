@@ -26,29 +26,29 @@
     "node": ">=24"
   },
   "dependencies": {
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "express": "^5.3.0",
     "migrate-mongo": "^14.0.7",
     "mongodb": "~7.8.0",
-    "mongoose": "^9.12.2",
+    "mongoose": "^9.13.1",
     "multer": "^2.5.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@testcontainers/mongodb": "^12.2.1",
+    "@testcontainers/mongodb": "^12.2.2",
     "@tsconfig/node24": "^24.0.6",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^4.1.8",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "prettier": "^3.10.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.11"
   }
 }
