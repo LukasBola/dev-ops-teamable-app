@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#26 · ochrona main: ruleset i dozwolone akcje</title>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#121821; --panel:#161d27; --panel2:#1c2533; --line:#2a3546; --line2:#3a475b;
+  --text:#e6edf3; --muted:#9aa7b6; --faint:#6e7b8c; --accent:#7aa2ff;
+  --ok:#3fb950; --okbg:rgba(63,185,80,.12); --new:#58a6ff; --newbg:rgba(88,166,255,.12);
+  --mod:#d29922; --modbg:rgba(210,153,34,.13); --del:#f85149; --delbg:rgba(248,81,73,.12);
+  --inf:#bc8cff; --infbg:rgba(188,140,255,.12); --open:#ff7bb0; --openbg:rgba(255,123,176,.12);
+  --code:#0a0e14; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif; --r:10px;
+}
+[data-theme="light"]{
+  --bg:#fbfbfd; --bg2:#f3f4f8; --panel:#fff; --panel2:#f5f7fb; --line:#dde2ea; --line2:#c6cdd8;
+  --text:#1b2330; --muted:#536071; --faint:#7d8898; --accent:#3358d4;
+  --ok:#1a7f37; --okbg:rgba(26,127,55,.09); --new:#0969da; --newbg:rgba(9,105,218,.08);
+  --mod:#9a6700; --modbg:rgba(154,103,0,.10); --del:#cf222e; --delbg:rgba(207,34,46,.08);
+  --inf:#8250df; --infbg:rgba(130,80,223,.09); --open:#bf3989; --openbg:rgba(191,57,137,.08); --code:#f6f8fa;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans)}
+code{font-family:var(--mono);font-size:.88em}
+:not(pre)>code{background:var(--panel2);border:1px solid var(--line);padding:.08em .38em;border-radius:5px}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--inf));z-index:50}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#fff;padding:6px 12px;border-radius:6px;z-index:60}.skip:focus{left:8px}
+aside{position:fixed;inset:0 auto 0 0;width:286px;background:var(--bg2);border-right:1px solid var(--line);padding:22px 16px;overflow-y:auto;z-index:20}
+main{margin-left:286px;padding:40px 48px 120px;max-width:1040px}
+.brand{font-weight:700;font-size:15px;margin:0 6px 4px}.brand small{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+nav ol{list-style:none;margin:18px 0;padding:0;counter-reset:ch}
+nav li a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:14px}
+nav li a::before{counter-increment:ch;content:counter(ch,decimal-leading-zero);font:12px var(--mono);color:var(--faint);min-width:20px}
+nav li a:hover{background:var(--panel);color:var(--text)}
+nav li a.active{background:var(--panel2);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+button{font:inherit;font-size:13.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{margin:18px 6px 0;font-size:12.5px;color:var(--muted)}.legend div{display:flex;align-items:center;gap:8px;margin:5px 0}
+#menuBtn{display:none;position:fixed;top:12px;right:12px;z-index:30}
+h1{font-size:34px;line-height:1.2;margin:8px 0 6px}h2{font-size:26px;margin:0 0 6px}h3{font-size:18.5px;margin:30px 0 8px}h4{font-size:15.5px;margin:18px 0 6px}
+.eyebrow{font:600 12.5px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:1px}
+.lead{font-size:18px;color:var(--muted)}
+section.chapter{padding:56px 0 8px;border-top:1px solid var(--line)}section.chapter:first-of-type{border-top:0;padding-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.callout{border-left:3px solid var(--accent);background:var(--panel);border-radius:0 var(--r) var(--r) 0;padding:12px 16px;margin:14px 0}
+.callout.ok{border-color:var(--ok);background:var(--okbg)}.callout.warn{border-color:var(--mod);background:var(--modbg)}
+.callout.risk{border-color:var(--del);background:var(--delbg)}.callout.inf{border-color:var(--inf);background:var(--infbg)}
+.callout.open{border-color:var(--open);background:var(--openbg)}.callout>strong:first-child{display:block}
+.tldr{background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;padding:20px 22px;margin:18px 0}
+.tldr h3{margin:0 0 8px;font-size:15px;font-family:var(--mono);color:var(--accent);text-transform:uppercase}
+.tag{display:inline-flex;font:600 11.5px var(--mono);padding:2px 7px;border-radius:999px;border:1px solid;white-space:nowrap}
+.t-ver{color:var(--ok);background:var(--okbg)}.t-new{color:var(--new);background:var(--newbg)}.t-mod{color:var(--mod);background:var(--modbg)}
+.t-del{color:var(--del);background:var(--delbg)}.t-inf{color:var(--inf);background:var(--infbg)}.t-open{color:var(--open);background:var(--openbg)}
+.t-ass{color:var(--mod);border-style:dashed}
+pre{background:var(--code);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;overflow-x:auto;font:13.5px/1.6 var(--mono);margin:12px 0}
+pre .c{color:var(--faint);font-style:italic}pre .k{color:#ff7b72}pre .s{color:#a5d6ff}pre .e{color:#d2a8ff}
+[data-theme="light"] pre .k{color:#cf222e}[data-theme="light"] pre .s{color:#0a3069}[data-theme="light"] pre .e{color:#8250df}
+pre .add{display:block;background:var(--okbg);box-shadow:inset 3px 0 0 var(--ok);margin:0 -16px;padding:0 16px}
+pre .rem{display:block;background:var(--delbg);box-shadow:inset 3px 0 0 var(--del);margin:0 -16px;padding:0 16px;text-decoration:line-through}
+.file{font:12.5px var(--mono);color:var(--muted);margin-bottom:-6px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:10px 0}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none;display:flex;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸";color:var(--accent);transition:transform .2s}details[open]>summary::before{transform:rotate(90deg)}
+details>.body{padding:0 18px 14px;border-top:1px dashed var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:13px;text-transform:uppercase}
+.wwh{display:grid;grid-template-columns:150px 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:12px 0}
+.wwh div{padding:9px 14px;border-bottom:1px solid var(--line)}
+.wwh div:nth-child(odd){background:var(--panel2);font:600 12.5px var(--mono);color:var(--muted);text-transform:uppercase}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:14px 0;overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:640px}
+.cap{font-size:13px;color:var(--muted)}
+.hot{cursor:pointer}.hot:hover rect,.hot:focus rect{stroke:var(--accent);stroke-width:2}
+.sim-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line2)}.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.rows input{width:84px;font:13px var(--mono);background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:4px 6px}.rows input.w{width:110px}
+.verdict{font-weight:600;padding:10px 14px;border-radius:8px;margin:10px 0}
+.verdict.good{background:var(--okbg);color:var(--ok)}.verdict.bad{background:var(--delbg);color:var(--del)}.verdict.meh{background:var(--modbg);color:var(--mod)}
+.statebox{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.statebox div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.log{font:12.5px/1.7 var(--mono);max-height:220px;overflow:auto;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.log .fut{color:var(--faint)}
+.step{display:grid;grid-template-columns:44px 1fr;gap:14px;margin:12px 0}
+.step .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--mono);border:2px solid var(--accent);color:var(--accent)}
+.kc{border-left:3px solid var(--inf)}
+textarea{width:100%;min-height:64px;background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px;font:14px var(--sans)}
+select{font:inherit;font-size:14px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:5px 8px}
+.pill{font:12px var(--mono);color:var(--muted)}
+footer{margin-top:60px;color:var(--faint);font-size:13px}
+@media (max-width:960px){aside{transform:translateX(-100%);transition:transform .25s}aside.open{transform:none}main{margin-left:0;padding:28px 18px}#menuBtn{display:block}.grid2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+.fade{animation:fade .45s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+
+.diag-wrap{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.diag-wrap .diagram svg{min-width:0}
+.diag-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-size:14.5px;min-height:180px}
+.diag-panel h4{margin:0 0 6px}
+.node rect{fill:var(--panel2);stroke:var(--line2);stroke-width:1.2}
+.node text{fill:var(--text);font:13px var(--sans)}.node text.s{fill:var(--muted);font:11.5px var(--mono)}
+.node.warn rect{stroke:var(--mod);stroke-width:2}.node.done rect{stroke:var(--ok);stroke-width:2}
+.node.sel rect{stroke:var(--accent);stroke-width:2.5}
+.edge{stroke:var(--line2);stroke-width:1.5;fill:none}
+.ax{stroke:var(--line2)}.axt{fill:var(--muted);font:11px var(--mono)}
+.evt{font:12px var(--sans);fill:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.calc-out{white-space:pre;font:13px/1.65 var(--mono)}
+.calc-out .y{color:var(--ok)}.calc-out .n{color:var(--del)}.calc-out .c{color:var(--faint)}
+.rows table input,.rows table select{font:12.5px var(--mono)}
+.rows td{padding:4px 5px}
+.q{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--inf);border-radius:0 var(--r) var(--r) 0;padding:10px 14px;margin:10px 0}
+.q .ans{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.hint{font-size:13.5px;color:var(--muted)}
+.bars svg{display:block;width:100%;height:auto;min-width:600px}
+.sl{display:grid;grid-template-columns:200px 1fr 70px;gap:10px;align-items:center;margin:6px 0}
+@media (max-width:960px){.diag-wrap{grid-template-columns:1fr}.sl{grid-template-columns:1fr}}
+</style>
+</head>
+
+<body>
+<a class="skip" href="#c1">Przejdź do treści</a>
+<div id="progress" role="progressbar" aria-label="Postęp czytania" aria-valuemin="0" aria-valuemax="100"></div>
+<button id="menuBtn" aria-controls="side" aria-expanded="false">☰ Rozdziały</button>
+<aside id="side">
+  <div class="brand">Issue #26 · ochrona main<small>Teamable · co zrobione, co przed nami</small></div>
+  <nav aria-label="Rozdziały"><ol>
+    <li><a href="#c1">Przegląd (BLUF)</a></li><li><a href="#c2">Pojęcia</a></li><li><a href="#c3">System dziś</a></li>
+    <li><a href="#c4">Problem i przyczyna</a></li><li><a href="#c5">Rozwiązanie</a></li><li><a href="#c6">Przed i po</a></li>
+    <li><a href="#c7">Symulator i kalkulatory</a></li><li><a href="#c8">Decyzje</a></li><li><a href="#c9">Plan dalej</a></li>
+    <li><a href="#c10">Weryfikacja</a></li><li><a href="#c11">Sprawdź się</a></li><li><a href="#c12">Model mentalny</a></li>
+  </ol></nav>
+  <button id="themeBtn" aria-label="Przełącz motyw">◐ Motyw</button>
+  <div class="legend">
+    <div><span class="tag t-ver">sprawdzone</span> w repo / na GitHubie</div>
+    <div><span class="tag t-new">proponowane</span> część jeszcze do zrobienia</div>
+    <div><span class="tag t-inf">wniosek</span> moje rozumowanie</div>
+    <div><span class="tag t-ass">założenie</span> niesprawdzone</div>
+    <div><span class="tag t-open">otwarte</span> do decyzji</div>
+    <div><span class="tag t-del">ryzyko</span> co może pójść źle</div>
+  </div>
+</aside>
+<main>
+
+<section class="chapter" id="c1">
+  <div class="eyebrow">Rozdział 1 · BLUF</div>
+  <h1>Do księgi głównej tylko przez recepcję</h1>
+  <p class="lead">Do 2026-12-01 na <code>main</code> mógł pisać każdy, kto miał prawo zapisu: bez PR-a, bez zielonego CI, także force pushem. Teraz pilnuje tego ruleset. Zostało jeszcze ograniczenie akcji w CI do zaufanej listy przypiętej do SHA.</p>
+  <div class="tldr"><h3>TL;DR</h3><ul>
+    <li><b>Problem:</b> <code>main</code> nie miał żadnej ochrony; API zwracało 403, bo repo było prywatne na darmowym planie. <span class="tag t-ver">sprawdzone</span></li>
+    <li><b>Przyczyna:</b> ochrona gałęzi to ustawienie GitHuba, a nie kod; nikt jej nie założył, a prywatne repo na planie Free jej nie dostaje.</li>
+    <li><b>Rozwiązanie:</b> repo publiczne + ruleset <code>main: PR + green CI</code> (zrobione) <span class="tag t-ver">sprawdzone</span>; lista dozwolonych akcji i wymóg SHA (do zrobienia) <span class="tag t-new">proponowane</span></li>
+    <li><b>Przy okazji:</b> PR #12, przykład z issue, miał zielone CI w chwili merge'a, więc ruleset by go nie zatrzymał. <span class="tag t-ver">sprawdzone</span></li>
+    <li><b>Zapamiętaj:</b> <em>ruleset pilnuje drzwi do main, lista akcji pilnuje tego, co wchodzi do CI</em>.</li>
+  </ul></div>
+  <div class="grid2">
+    <div class="card"><h4 style="margin-top:0">Co się zmieniło / zmieni</h4><ul>
+      <li>Widoczność repo: prywatne → publiczne <span class="tag t-ver">zrobione</span></li>
+      <li>Ruleset na <code>main</code> (id 28517736) <span class="tag t-ver">zrobione</span></li>
+      <li>Actions: tylko wybrane akcje, pełny SHA <span class="tag t-new">do zrobienia</span></li>
+      <li>Plan hardeningu, issue #26, notatka w <code>.claude/memory/</code> <span class="tag t-new">do zrobienia</span></li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0">Co bez zmian</h4><ul>
+      <li><code>ci.yml</code>: te same joby, triggery i <code>concurrency</code></li>
+      <li>Prawo zapisu: dalej tylko Ty</li>
+      <li>Push na inne gałęzie: bez ograniczeń</li>
+      <li>Obrazy w GHCR: tylko z <code>main</code></li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="chapter" id="c2">
+  <div class="eyebrow">Rozdział 2 · Pojęcia podstawowe</div>
+  <h2>Archiwum z recepcją: jedna analogia na cały issue</h2>
+  <p class="lead"><code>main</code> to księga główna w archiwum. Ruleset to recepcja przed nią, a lista akcji to magazyn, który przyjmuje dostawy dla laboratorium.</p>
+  <details open><summary>Ruleset na gałęzi</summary><div class="body">
+    <div class="wwh"><div>ELI5</div><div>Do księgi nie wchodzi się samemu. Stronę wpina recepcjonista, i to tylko według regulaminu.</div>
+    <div>Technicznie</div><div>Zbiór reguł GitHuba przypięty do wzorca gałęzi. Następca klasycznej „branch protection”.</div>
+    <div>U nas</div><div>Ruleset <code>main: PR + green CI</code>, cel <code>~DEFAULT_BRANCH</code>, status <code>active</code>. <span class="tag t-ver">sprawdzone</span></div>
+    <div>Granica analogii</div><div>Recepcjonista nie czyta treści strony. Sprawdza tylko pieczątki i drogę, którą strona przyszła.</div></div>
+  </div></details>
+  <details><summary>Wymagane checki i ich źródło</summary><div class="body">
+    <div class="wwh"><div>ELI5</div><div>Strona potrzebuje czterech pieczątek z akredytowanego laboratorium. Pieczątka narysowana przez kogoś innego się nie liczy.</div>
+    <div>Technicznie</div><div><code>required_status_checks</code> z <code>integration_id: 15368</code>, czyli aplikacją GitHub Actions. Status wysłany przez API z innego źródła nie spełnia reguły.</div>
+    <div>U nas</div><div>Joby <code>frontend</code>, <code>backend</code>, <code>e2e</code>, <code>docker</code> <span class="file">ci.yml:18,60,107,154</span></div></div>
+  </div></details>
+  <details><summary>PR z zerową liczbą akceptacji</summary><div class="body">
+    <div class="wwh"><div>ELI5</div><div>Stronę trzeba złożyć w okienku, ale nikt nie musi się pod nią podpisać.</div>
+    <div>Technicznie</div><div><code>pull_request</code> z <code>required_approving_review_count: 0</code> blokuje push prosto na <code>main</code>. GitHub nie pozwala zatwierdzić własnego PR-a.</div>
+    <div>U nas</div><div>Jedna osoba w repo, więc 1 akceptacja zablokowałaby Twoje własne PR-y. <span class="tag t-inf">wniosek</span></div></div>
+  </div></details>
+  <details><summary>Force push, usunięcie, lista wyjątków</summary><div class="body">
+    <div class="wwh"><div>ELI5</div><div>Nie wolno wyrywać kartek ani spalić księgi. Nikt nie ma przepustki VIP, nawet właściciel.</div>
+    <div>Technicznie</div><div><code>non_fast_forward</code>, <code>deletion</code>, <code>bypass_actors: []</code>. API zwraca <code>current_user_can_bypass: never</code>. <span class="tag t-ver">sprawdzone</span></div>
+    <div>Granica analogii</div><div>Właściciel może zwolnić recepcjonistę, czyli wyłączyć ruleset w ustawieniach.</div></div>
+  </div></details>
+  <details><summary>Dozwolone akcje i wymóg SHA (część 2)</summary><div class="body">
+    <div class="wwh"><div>ELI5</div><div>Magazyn laboratorium przyjmuje paczki tylko od dostawców z listy i tylko z plombą z numerem seryjnym, a nie z naklejką „v4”, którą da się przekleić.</div>
+    <div>Technicznie</div><div><code>allowed_actions: selected</code> + <code>sha_pinning_required: true</code>. Tag gitowy można przesunąć na inny commit, a 40-znakowego SHA nie.</div>
+    <div>U nas</div><div>Dziś <code>allowed_actions: all</code>, <code>sha_pinning_required: false</code>. Wszystkie akcje w <code>ci.yml</code> są już przypięte do SHA. <span class="tag t-ver">sprawdzone</span></div></div>
+  </div></details>
+</section>
+
+<section class="chapter" id="c3">
+  <div class="eyebrow">Rozdział 3 · Obecny system</div>
+  <h2>Kto pisze do main i kto wystawia pieczątki</h2>
+  <p class="lead">Kliknij węzeł (albo Tab, potem Enter), żeby zobaczyć, za co odpowiada. ⚠ oznacza miejsce, którego dotyczy część 2.</p>
+  <div class="diag-wrap">
+    <div class="diagram"><svg viewBox="0 0 700 360" role="img" aria-label="Diagram: aktorzy, ruleset, main, CI, aplikacja GitHub Actions, uprawnienia Actions, GHCR">
+      <path class="edge" d="M120 60 L250 150"/><path class="edge" d="M120 160 L250 170"/><path class="edge" d="M120 260 L250 190"/>
+      <path class="edge" d="M390 170 L470 170"/><path class="edge" d="M560 195 L560 240"/><path class="edge" d="M470 270 L390 270"/>
+      <path class="edge" d="M320 245 L320 195"/><path class="edge" d="M320 295 L320 320"/><path class="edge" d="M610 290 L610 320"/>
+      <g class="node hot" tabindex="0" role="button" data-id="dev"><rect x="10" y="35" width="110" height="50" rx="8"/><text x="22" y="57">Ty</text><text class="s" x="22" y="74">push, merge</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="token"><rect x="10" y="135" width="110" height="50" rx="8"/><text x="22" y="157">Skradziony token</text><text class="s" x="22" y="174">scenariusz wfx</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="dep"><rect x="10" y="235" width="110" height="50" rx="8"/><text x="22" y="257">Dependabot</text><text class="s" x="22" y="274">PR-y, security</text></g>
+      <g class="node hot done" tabindex="0" role="button" data-id="ruleset"><rect x="250" y="140" width="140" height="55" rx="8"/><text x="262" y="163">Ruleset main ✓</text><text class="s" x="262" y="181">id 28517736</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="main"><rect x="470" y="145" width="180" height="50" rx="8"/><text x="482" y="167">main</text><text class="s" x="482" y="184">push → CI + GHCR</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="ci"><rect x="470" y="240" width="200" height="50" rx="8"/><text x="482" y="262">ci.yml</text><text class="s" x="482" y="279">4 joby → checki</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="app"><rect x="250" y="245" width="140" height="50" rx="8"/><text x="262" y="267">GitHub Actions</text><text class="s" x="262" y="284">app 15368: checki</text></g>
+      <g class="node hot warn" tabindex="0" role="button" data-id="perms"><rect x="230" y="320" width="190" height="36" rx="8"/><text x="242" y="343">⚠ Actions permissions: all</text></g>
+      <g class="node hot" tabindex="0" role="button" data-id="ghcr"><rect x="540" y="320" width="140" height="36" rx="8"/><text x="552" y="343">GHCR :sha, :latest</text></g>
+    </svg></div>
+    <div class="diag-panel" id="diagPanel" aria-live="polite"><h4>Wybierz węzeł</h4><p class="hint">Każdy węzeł ma opis odpowiedzialności i miejsce w repo albo w ustawieniach.</p></div>
+  </div>
+  <div class="file">.github/workflows/ci.yml:3-5, 107-108, 154-155</div>
+<pre><span class="k">on</span>:
+  push:            <span class="c"># każdy push, każda gałąź → checki dla SHA commita</span>
+  pull_request:    <span class="c"># PR → drugi komplet checków o tych samych nazwach</span>
+  ...
+  e2e:
+    needs: [frontend, backend]
+  docker:
+    needs: [frontend, backend, e2e]   <span class="c"># czerwony frontend → e2e i docker „skipped”</span></pre>
+  <table><tr><th>Zdarzenie</th><th>Checki, które powstają</th><th>Kto je czyta</th></tr>
+    <tr><td>PR z gałęzi w tym repo</td><td>po 2× każdy job (push + pull_request) <span class="tag t-ver">sprawdzone</span> na #67</td><td>ruleset przy merge'u</td></tr>
+    <tr><td>Merge do main</td><td>komplet z <code>push</code> na main, z pushem obrazów</td><td>Ty, GHCR</td></tr>
+    <tr><td>Status wysłany przez API</td><td>status o dowolnej nazwie, źródło ≠ 15368</td><td>ruleset go ignoruje</td></tr>
+  </table>
+</section>
+
+<section class="chapter" id="c4">
+  <div class="eyebrow">Rozdział 4 · Analiza przyczyny</div>
+  <h2>PR #12: winny był pośpiech, nie zielone światło</h2>
+  <p class="lead">Issue podaje PR #12 jako dowód, że brak ochrony pozwolił zmergować za wcześnie. Oś czasu pokazuje coś innego.</p>
+  <div class="grid2">
+    <div class="card" style="border-color:var(--ok)"><h4 style="margin-top:0">Oczekiwane (wg issue)</h4>Merge przy trwającym albo czerwonym CI. Ruleset by go zablokował.</div>
+    <div class="card" style="border-color:var(--del)"><h4 style="margin-top:0">Faktycznie <span class="tag t-ver">sprawdzone</span></h4>CI zielone o 20:55:05, merge o 20:58:06. Commit <code>ae3c0ec</code> powstał o 21:06, już po merge'u.</div>
+  </div>
+  <div class="diagram"><svg viewBox="0 0 760 170" role="img" aria-label="Oś czasu PR #12 i #22, 2026-11-24, UTC">
+    <line class="ax" x1="30" y1="120" x2="740" y2="120"/>
+    <text class="axt" x="30" y="140">20:00</text><text class="axt" x="203" y="140">20:30</text><text class="axt" x="376" y="140">21:00</text><text class="axt" x="550" y="140">21:30</text><text class="axt" x="660" y="160">UTC, 2026-11-24</text>
+    <rect x="306" y="96" width="41" height="14" rx="3" fill="var(--ok)" opacity=".7"/>
+    <line x1="70" y1="120" x2="70" y2="60" stroke="var(--line2)"/><text class="evt" x="40" y="52">20:07 PR #12</text>
+    <line x1="306" y1="120" x2="306" y2="80" stroke="var(--line2)"/><text class="evt" x="190" y="76">20:47:55 ostatni push</text>
+    <line x1="347" y1="96" x2="347" y2="30" stroke="var(--ok)"/><text class="evt" x="300" y="22" fill="var(--ok)">20:55 CI ✓</text>
+    <circle cx="365" cy="120" r="7" fill="var(--accent)"/><text class="evt" x="352" y="160">20:58 merge</text>
+    <line x1="411" y1="120" x2="411" y2="60" stroke="var(--del)"/><text class="evt" x="400" y="52" fill="var(--del)">21:06 ae3c0ec (za późno)</text>
+    <line x1="485" y1="120" x2="485" y2="90" stroke="var(--line2)"/><text class="evt" x="470" y="84">21:19 PR #22</text>
+    <circle cx="540" cy="120" r="6" fill="var(--accent)"/><text class="evt" x="525" y="108">21:28 merge #22</text>
+  </svg><div class="cap">Paski: przebiegi CI dla <code>380014a</code> (push i pull_request, oba zielone). Źródło: <code>gh run list --branch ci/harden-workflows</code>, <code>gh pr view 12/22</code>.</div></div>
+  <h3>5 × dlaczego (dla ochrony main)</h3>
+  <ol>
+    <li>Na <code>main</code> mógł trafić dowolny commit, <b>bo</b> nie było reguł gałęzi.</li>
+    <li>Nie było reguł, <b>bo</b> to ustawienie repo, którego nikt nie założył po hardeningu (#12).</li>
+    <li>Nie dało się go założyć 2026-12-01, <b>bo</b> repo było prywatne, a plan Free nie ma rulesetów dla prywatnych repo (403).</li>
+    <li>Hardening nie objął ustawień, <b>bo</b> plan wyłączył je z zakresu PR-a jako ręczne kroki właściciela.</li>
+    <li>Ręczne kroki czekały, <b>bo</b> nie miały terminu ani testu. Dopiero #26 dał im kryteria akceptacji.</li>
+  </ol>
+  <div class="callout ok"><strong>Przyczyna źródłowa</strong>Ruleset zamyka „dlaczego” 1–3. Pośpiechu z #12 nie leczy: na niego pomaga nawyk „push wszystkiego → czekam na CI → merge”. <span class="tag t-inf">wniosek</span></div>
+  <table><tr><th>Mechanizm</th><th>Czemu nie wystarcza</th></tr>
+    <tr><td>Dyscyplina: merge dopiero po zielonym</td><td>Nie chroni przed skradzionym tokenem ani przed zmęczeniem.</td></tr>
+    <tr><td>CI na main po merge'u</td><td>Wykrywa problem, gdy kod już jest na <code>main</code>.</td></tr>
+    <tr><td>Klasyczna branch protection</td><td>Też płatna dla prywatnych repo (403).</td></tr>
+    <tr><td>Push ruleset na <code>.github/workflows/**</code></td><td>Tylko repo prywatne albo internal; wg planu hardeningu niedostępny.</td></tr>
+  </table>
+</section>
+
+<section class="chapter" id="c5">
+  <div class="eyebrow">Rozdział 5 · Rozwiązanie</div>
+  <h2>Cztery zmiany, dwie już działają</h2>
+  <p class="lead">Kod się nie zmienia. To ustawienia GitHuba i dokumentacja.</p>
+  <h3>Zmiana 1: repo publiczne <span class="tag t-ver">zrobione</span></h3>
+  <div class="wwh"><div>Co</div><div><code>gh repo edit --visibility public</code></div>
+  <div>Po co</div><div>Rulesety za darmo; bez tego 403.</div>
+  <div>Bez tego</div><div>GitHub Pro (ok. 4 USD/mies.) albo tylko część 2.</div>
+  <div>Weryfikacja</div><div><code>gh repo view --json visibility</code> → <code>PUBLIC</code> <span class="tag t-ver">sprawdzone</span></div></div>
+  <h3>Zmiana 2: ruleset <span class="tag t-ver">zrobione</span></h3>
+  <div class="file">POST repos/LukasBola/dev-ops-teamable-app/rulesets</div>
+<pre>{ <span class="s">"name"</span>: <span class="s">"main: PR + green CI"</span>, <span class="s">"enforcement"</span>: <span class="s">"active"</span>, <span class="s">"bypass_actors"</span>: [],
+  <span class="s">"conditions"</span>: { <span class="s">"ref_name"</span>: { <span class="s">"include"</span>: [<span class="s">"~DEFAULT_BRANCH"</span>] } },
+  <span class="s">"rules"</span>: [ { <span class="s">"type"</span>: <span class="s">"deletion"</span> }, { <span class="s">"type"</span>: <span class="s">"non_fast_forward"</span> },
+    { <span class="s">"type"</span>: <span class="s">"pull_request"</span>, <span class="c">/* required_approving_review_count: 0 */</span> },
+    { <span class="s">"type"</span>: <span class="s">"required_status_checks"</span>, <span class="c">/* strict: false */</span>
+      <span class="c">/* frontend, backend, e2e, docker; integration_id 15368 */</span> } ] }</pre>
+  <div class="wwh"><div>Gdzie</div><div>Settings → Rules → Rulesets, id 28517736</div>
+  <div>Weryfikacja</div><div>#67 (zielony) → <code>CLEAN</code>, #69 (czerwony) → <code>BLOCKED</code> <span class="tag t-ver">sprawdzone</span></div></div>
+  <div class="callout inf"><strong>Do przemyślenia</strong>GitHub sam dopisał <code>require_extra_approval_for_unattributed_changes: true</code>. Dotyczy PR-ów Copilota i działa dopiero przy co najmniej 1 wymaganej akceptacji, więc u nas nic nie robi. <span class="tag t-ver">sprawdzone</span> w dokumentacji REST</div>
+  <h3>Zmiana 3: tylko wybrane akcje, pełny SHA <span class="tag t-new">proponowane</span></h3>
+<pre>PUT actions/permissions                 { <span class="s">"enabled"</span>: true, <span class="s">"allowed_actions"</span>: <span class="s">"selected"</span>, <span class="s">"sha_pinning_required"</span>: true }
+PUT actions/permissions/selected-actions { <span class="s">"github_owned_allowed"</span>: true, <span class="s">"verified_allowed"</span>: false,
+  <span class="s">"patterns_allowed"</span>: [<span class="s">"docker/login-action@*"</span>, <span class="s">"docker/metadata-action@*"</span>, <span class="s">"docker/build-push-action@*"</span>] }</pre>
+  <div class="wwh"><div>Po co</div><div>Workflow dopisany przez atakującego nie użyje obcej akcji ani akcji z przesuniętym tagiem.</div>
+  <div>Bez tego</div><div>Każda akcja z każdym tagiem, jak dziś.</div>
+  <div>Weryfikacja</div><div>Tymczasowy workflow z <code>actions/checkout@v4</code> na gałęzi testowej zostaje odrzucony.</div></div>
+  <div class="callout risk"><strong>Ryzyko</strong>Plan Etapu 5 używa <code>sigstore/cosign-installer@v4.1.3</code> i <code>imjasonh/setup-crane@v0.7</code>: obie akcje są spoza listy i obie są po tagu. Bez zmian w planie CI je odrzuci. <span class="tag t-ver">sprawdzone</span> w issue</div>
+  <h3>Zmiana 4: dokumentacja <span class="tag t-new">proponowane</span></h3>
+  <p>Odhaczyć #26 w „Dalszych krokach” planu hardeningu, poprawić w issue przykład z #12 i zacommitować notatkę w <code>.claude/memory/</code>.</p>
+  <div class="callout warn"><strong>Przy okazji: Dependabot o 22:01 UTC</strong>Zaraz po zmianie widoczności ruszyło 5 aktualizacji bezpieczeństwa. 4 skończyły się błędem <code>security_update_not_possible</code>, a jedna otworzyła PR dla <code>cross-spawn</code>. Ten sam błąd dla <code>minimatch</code> był już 2026-11-29, więc ruleset go nie wywołał. <span class="tag t-ver">sprawdzone</span> To, że ruszyły po zmianie widoczności, to <span class="tag t-inf">wniosek</span>.</div>
+  <table><tr><th>Przypadek</th><th>Wynik</th></tr>
+    <tr><td>Merge, gdy jeden check jest „skipped” (np. <code>docker</code> po czerwonym <code>frontend</code>)</td><td>i tak zablokowany przez czerwony <code>frontend</code></td></tr>
+    <tr><td>Zmiana nazwy joba w <code>ci.yml</code></td><td>PR-y czekają na „Expected — waiting for status” <span class="tag t-del">ryzyko</span></td></tr>
+    <tr><td>Pilna poprawka, a CI zepsute z zewnątrz</td><td>trzeba ręcznie wyłączyć ruleset <span class="tag t-open">otwarte</span></td></tr>
+    <tr><td>PR z forka (repo publiczne)</td><td>pierwszy przebieg czeka na zgodę (<code>first_time_contributors</code>) <span class="tag t-ver">sprawdzone</span></td></tr>
+  </table>
+</section>
+
+<section class="chapter" id="c6">
+  <div class="eyebrow">Rozdział 6 · Przed i po</div>
+  <h2>Co się zmienia dla każdego, kto puka do main</h2>
+  <table><tr><th>Zachowanie</th><th>Przed</th><th>Po</th></tr>
+    <tr><td><code>git push origin main</code></td><td>przechodzi</td><td>odrzucony (<code>pull_request</code>) <span class="tag t-inf">wniosek</span>, test w rozdz. 10</td></tr>
+    <tr><td><code>git push --force</code> na main</td><td>przepisuje historię</td><td>odrzucony (<code>non_fast_forward</code>)</td></tr>
+    <tr><td>Merge PR przy czerwonym CI</td><td>możliwy</td><td>zablokowany (#69 <code>BLOCKED</code>) <span class="tag t-ver">sprawdzone</span></td></tr>
+    <tr><td>Merge PR przy trwającym CI</td><td>możliwy</td><td>zablokowany do końca CI <span class="tag t-inf">wniosek</span></td></tr>
+    <tr><td>Merge PR z zielonym CI</td><td>możliwy</td><td>możliwy (#67 <code>CLEAN</code>) <span class="tag t-ver">sprawdzone</span></td></tr>
+    <tr><td>Podrobiony zielony status z API</td><td>nic nie znaczył</td><td>dalej nic nie znaczy: liczy się tylko app 15368</td></tr>
+    <tr><td>Akcja po tagu albo spoza listy</td><td>uruchamia się</td><td>po części 2: odrzucona <span class="tag t-new">proponowane</span></td></tr>
+  </table>
+</section>
+
+<section class="chapter" id="c7">
+  <div class="eyebrow">Rozdział 7 · Przykłady interaktywne</div>
+  <h2>Pobaw się recepcją, zanim zaufasz jej na produkcji</h2>
+  <div class="callout inf"><strong>Model edukacyjny</strong>Każdy wiersz to jedna próba zapisu do <code>main</code>. CI to jeden pasek (bez podziału na joby), czas liczy się w minutach. Duplikaty checków (push + pull_request) są pominięte.</div>
+  <h3>Symulator</h3>
+  <div class="sim-controls"><span class="pill">Konfiguracja:</span><div class="seg" id="cfgSeg" role="group" aria-label="Konfiguracja">
+    <button data-cfg="przed" aria-pressed="false">przed (bez ochrony)</button><button data-cfg="po" aria-pressed="true">po (ruleset)</button><button data-cfg="strict" aria-pressed="false">+ up to date</button><button data-cfg="akcept1" aria-pressed="false">+ 1 akceptacja</button></div></div>
+  <div class="sim-controls"><span class="pill">Scenariusz:</span><div class="seg" id="scSeg" role="group" aria-label="Scenariusz">
+    <button data-sc="s1" aria-pressed="true">PR #12 (2026-11-24)</button><button data-sc="s2" aria-pressed="false">Dependabot #67/#69</button><button data-sc="s3" aria-pressed="false">Skradziony token</button><button data-sc="s4" aria-pressed="false">Pośpiech</button><button data-sc="s5" aria-pressed="false">Dwa PR-y naraz</button></div></div>
+  <p class="hint">Spróbuj: skradziony token: przed ↔ po; pośpiech: przed ↔ po; dwa PR-y: po ↔ + up to date; PR #12: po ↔ + 1 akceptacja.</p>
+  <div class="rows"><table id="simTable"><thead><tr><th>Nazwa</th><th>Kto</th><th>Co</th><th>Start</th><th>CI (min)</th><th>Wynik CI</th><th>Akcja po (min)</th><th></th></tr></thead><tbody></tbody></table>
+  <button id="addRow">+ dodaj</button></div>
+  <div class="bars diagram" id="simBars"></div>
+  <label class="pill" for="tSlider">Czas: <span id="tLabel"></span></label>
+  <input type="range" id="tSlider" min="0" max="10" value="0" step="1">
+  <div class="statebox" id="simCards"></div>
+  <div class="verdict" id="simVerdict" aria-live="polite"></div>
+  <div class="log" id="simLog"></div>
+
+  <h3>Kalkulator 1: czy ta zmiana wejdzie na main?</h3>
+  <p class="hint">Wybierz prawdziwy przypadek albo „własny” i ustaw pola.</p>
+  <div class="sim-controls"><select id="c1Preset" aria-label="Przypadek">
+    <option value="p67">PR Dependabota, zielone CI (#67)</option><option value="p69">PR Dependabota, czerwone CI (#69)</option>
+    <option value="prun">Twój PR, CI jeszcze trwa</option><option value="push">git push origin main</option>
+    <option value="force">git push --force origin main</option><option value="fake">PR + zielony status wysłany przez API (wfx)</option>
+    <option value="del">usunięcie gałęzi main</option><option value="custom">własny…</option></select>
+    <span id="c1Custom" hidden>
+      <select id="c1Via" aria-label="Operacja"><option value="pr">merge PR</option><option value="push">push</option><option value="force">force push</option><option value="delete">usunięcie</option></select>
+      <select id="c1Ci" aria-label="Stan CI"><option value="ok">CI zielone</option><option value="run">CI trwa</option><option value="fail">CI czerwone</option><option value="none">brak CI</option></select>
+      <select id="c1Src" aria-label="Źródło statusu"><option value="app">status z GitHub Actions</option><option value="api">zielony status z API</option></select>
+    </span></div>
+  <pre class="calc-out" id="c1Out" aria-live="polite"></pre>
+
+  <h3>Kalkulator 2: czy ta akcja uruchomi się po części 2?</h3>
+  <p class="hint">Wybierz linię <code>uses:</code> albo wpisz własną, np. <code>actions/checkout@v4</code>.</p>
+  <div class="sim-controls"><select id="c2Preset" aria-label="Akcja"></select>
+    <input id="c2Free" style="flex:1;min-width:260px;font:13px var(--mono);background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:5px 8px" aria-label="Własna linia uses" placeholder="owner/repo@ref">
+    <label class="pill"><input type="checkbox" id="c2Etap5"> lista + akcje Etapu 5</label></div>
+  <pre class="calc-out" id="c2Out" aria-live="polite"></pre>
+
+  <h3>Suwaki: kiedy klikasz Merge</h3>
+  <div class="sl"><label for="slCi">CI trwa</label><input type="range" id="slCi" min="1" max="20" value="8"><span id="slCiV"></span></div>
+  <div class="sl"><label for="slAt">Klikasz Merge po</label><input type="range" id="slAt" min="0" max="25" value="5"><span id="slAtV"></span></div>
+  <div class="verdict" id="slOut" aria-live="polite"></div>
+</section>
+
+<section class="chapter" id="c8">
+  <div class="eyebrow">Rozdział 8 · Decyzje i kompromisy</div>
+  <h2>Dlaczego publiczne repo, 0 akceptacji i bez „up to date”</h2>
+  <table><tr><th>Opcja</th><th>Za</th><th>Przeciw</th><th>Kiedy lepsza</th></tr>
+    <tr><td><b>✓ Repo publiczne</b></td><td>darmowe rulesety, bez limitu minut Actions</td><td>wszystko w repo jest jawne</td><td>projekt edukacyjny bez sekretów w historii</td></tr>
+    <tr><td>GitHub Pro</td><td>repo zostaje prywatne</td><td>ok. 4 USD/mies.</td><td>gdy kod lub notatki muszą być prywatne</td></tr>
+    <tr><td><b>✓ 0 akceptacji</b></td><td>solo da się mergować</td><td>nikt nie czyta zmian</td><td>dopóki w repo jest jedna osoba</td></tr>
+    <tr><td>1 akceptacja</td><td>druga para oczu</td><td>blokuje Twoje PR-y</td><td>od drugiego współpracownika</td></tr>
+    <tr><td><b>✓ strict: off</b></td><td>bez ciągłych update'ów i konfliktów w <code>graph.json</code></td><td>dwa zielone PR-y razem mogą zepsuć main</td><td>przy wielu równoległych PR-ach</td></tr>
+    <tr><td><b>✓ bypass pusty</b></td><td>reguły obowiązują też admina</td><td>pilna poprawka wymaga wyłączenia rulesetu</td><td>zawsze, dopóki zepsute CI jest rzadkie</td></tr>
+    <tr><td><b>✓ 4 wymagane checki</b></td><td>pełny pipeline</td><td>zmiana nazwy joba = zmiana rulesetu</td><td>—</td></tr>
+    <tr><td><b>✓ Lista akcji (część 2)</b></td><td>tylko znane źródła</td><td>każda nowa akcja = zmiana ustawień</td><td>„Verified creators” przy wielu akcjach z Marketplace</td></tr>
+  </table>
+  <p class="hint">Wybór „publiczne” potwierdziłeś 2026-12-01 po przeglądzie historii: w commitach nie znalazłem sekretów (wzorce, bez gitleaks). <span class="tag t-ver">sprawdzone</span></p>
+</section>
+
+<section class="chapter" id="c9">
+  <div class="eyebrow">Rozdział 9 · Plan dalej</div>
+  <h2>Siedem kroków, dwa za nami</h2>
+  <div class="step"><div class="n">1</div><div>Repo publiczne <span class="tag t-ver">zrobione</span></div></div>
+  <div class="step"><div class="n">2</div><div>Ruleset na main <span class="tag t-ver">zrobione</span></div></div>
+  <div class="step"><div class="n">3</div><div>Próba <code>git push origin main</code> z pustym commitem: ma być odrzucona <span class="tag t-open">Ty wykonujesz</span></div></div>
+  <div class="step"><div class="n">4</div><div>Część 2: <code>PUT actions/permissions</code> i <code>selected-actions</code> <span class="tag t-new">czeka na zgodę</span></div></div>
+  <div class="step"><div class="n">5</div><div>Gałąź testowa z <code>actions/checkout@v4</code> → odrzucenie → usunięcie gałęzi <span class="tag t-new">proponowane</span></div></div>
+  <div class="step"><div class="n">6</div><div>Obserwacja: CI na main, PR-y i aktualizacje Dependabota po części 2 <span class="tag t-del">ryzyko</span></div></div>
+  <div class="step"><div class="n">7</div><div>Dokumentacja + PR z tej gałęzi; przy okazji AC2 z #30 (dwa szybkie pushe) <span class="tag t-new">proponowane</span></div></div>
+  <p class="hint">Kolejność: najpierw sprawdzić ruleset, bo część 2 może zmienić wynik CI. Wtedy łatwiej wskazać, która zmiana coś zepsuła.</p>
+</section>
+
+<section class="chapter" id="c10">
+  <div class="eyebrow">Rozdział 10 · Weryfikacja</div>
+  <h2>Jak udowodnić, że recepcja działa</h2>
+  <table><tr><th>Ryzyko</th><th>Test</th><th>Oczekiwany wynik</th></tr>
+    <tr><td>ruleset nieaktywny</td><td><code>gh api .../rules/branches/main</code></td><td>4 reguły <span class="tag t-ver">sprawdzone</span></td></tr>
+    <tr><td>zielony PR zablokowany</td><td><code>gh pr view 67 --json mergeStateStatus</code></td><td><code>CLEAN</code> <span class="tag t-ver">sprawdzone</span></td></tr>
+    <tr><td>czerwony PR przechodzi</td><td>to samo dla #69</td><td><code>BLOCKED</code> <span class="tag t-ver">sprawdzone</span></td></tr>
+    <tr><td>push na main przechodzi</td><td>pusty commit + <code>git push origin main</code></td><td>odrzucenie z nazwą rulesetu</td></tr>
+    <tr><td>duplikaty checków mylą ruleset</td><td>PR z czerwonym jednym z dwóch przebiegów</td><td>BLOCKED <span class="tag t-ass">założenie</span></td></tr>
+    <tr><td>PR z forka: <code>docker</code> loguje się do GHCR tokenem tylko do odczytu</td><td>pierwszy PR z forka</td><td>check zielony albo poprawka joba <span class="tag t-ass">założenie</span></td></tr>
+    <tr><td>część 2 psuje Dependabota</td><td>przebieg „Dependabot Updates” po zmianie</td><td>success jak przed zmianą <span class="tag t-ass">założenie</span></td></tr>
+    <tr><td>akcja po tagu przechodzi</td><td>workflow z <code>@v4</code> na gałęzi testowej</td><td>przebieg odrzucony</td></tr>
+  </table>
+</section>
+
+<section class="chapter" id="c11">
+  <div class="eyebrow">Rozdział 11 · Sprawdź się</div>
+  <h2>Osiem pytań do recepcjonisty</h2>
+  <div class="q"><div class="eyebrow">Przewidź</div>Jako admin robisz <code>git push origin main</code>. Co się stanie?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Odrzucenie. Lista wyjątków jest pusta, API mówi <code>current_user_can_bypass: never</code>.</div></div>
+  <div class="q"><div class="eyebrow">Przyczyna</div>Dlaczego ruleset nie zatrzymałby PR #12?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>CI było zielone o 20:55, merge nastąpił o 20:58. Brakujący commit powstał dopiero o 21:06.</div></div>
+  <div class="q"><div class="eyebrow">Kompromis</div>Czemu 0 akceptacji, a nie 1?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Jesteś jedyną osobą w repo, a GitHub nie pozwala zatwierdzić własnego PR-a. Zablokowałbyś sam siebie.</div></div>
+  <div class="q"><div class="eyebrow">Brzeg</div>Zmieniasz nazwę joba <code>e2e</code> na <code>e2e-tests</code>. Co z PR-ami?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Utkną na „Expected — waiting for status”. Trzeba zmienić listę checków w rulesecie razem z <code>ci.yml</code>.</div></div>
+  <div class="q"><div class="eyebrow">Alternatywa</div>Kiedy włączyć „up to date” (strict)?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Gdy często mergujesz równoległe PR-y, które mogą zepsuć się dopiero razem. Dziś koszt (update'y, konflikty w <code>graph.json</code>) jest większy niż zysk.</div></div>
+  <div class="q"><div class="eyebrow">Granice</div>Przed czym ruleset nie chroni?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Przed przejęciem konta admina (może wyłączyć ruleset), przed commitami zapomnianymi po merge'u i przed akcjami po tagu. Na to ostatnie jest część 2.</div></div>
+  <div class="q"><div class="eyebrow">Przewidź</div>Po części 2 Etap 5 dodaje <code>sigstore/cosign-installer@v4.1.3</code>. Co się stanie?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Odrzucenie z dwóch powodów: akcja jest spoza listy i jest przypięta po tagu, a nie po SHA.</div></div>
+  <div class="q"><div class="eyebrow">Weryfikacja</div>Jak sprawdzić część 2 bez ryzyka dla main?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Tymczasowy workflow z <code>actions/checkout@v4</code> na gałęzi testowej. Przebieg ma zostać odrzucony, potem usuwasz gałąź.</div></div>
+  <h3>Wyjaśnij to komuś</h3>
+  <textarea aria-label="Twoje wyjaśnienie" placeholder="W 3–4 zdaniach: co chroni ruleset, czego nie chroni i co doda część 2."></textarea>
+  <button class="rev" aria-expanded="false">Pokaż wzorcową odpowiedź</button><div class="ans card" hidden>Ruleset sprawia, że na <code>main</code> wchodzi tylko PR z czterema zielonymi checkami od GitHub Actions. Nie da się tam pushować bezpośrednio, przepisać historii ani usunąć gałęzi, nawet jako admin. Nie chroni przed przejętym kontem admina ani przed zapomnianymi commitami. Część 2 pilnuje, żeby CI uruchamiało tylko akcje z listy przypięte do SHA.</div>
+</section>
+
+<section class="chapter" id="c12">
+  <div class="eyebrow">Rozdział 12 · Model mentalny</div>
+  <h2>Drzwi do main i magazyn CI</h2>
+  <div class="diagram"><svg viewBox="0 0 720 120" role="img" aria-label="Przepływ: zmiana, PR, CI z dozwolonymi akcjami, checki z app 15368, ruleset, main">
+    <g class="node"><rect x="10" y="40" width="100" height="40" rx="8"/><text x="22" y="65">zmiana</text></g>
+    <g class="node"><rect x="140" y="40" width="90" height="40" rx="8"/><text x="152" y="65">PR</text></g>
+    <g class="node warn"><rect x="260" y="30" width="150" height="60" rx="8"/><text x="272" y="55">CI (ci.yml)</text><text class="s" x="272" y="74">tylko akcje z listy, SHA</text></g>
+    <g class="node"><rect x="440" y="40" width="110" height="40" rx="8"/><text x="452" y="65">4 checki 15368</text></g>
+    <g class="node done"><rect x="580" y="40" width="120" height="40" rx="8"/><text x="592" y="65">ruleset → main</text></g>
+    <path class="edge" d="M110 60 L140 60 M230 60 L260 60 M410 60 L440 60 M550 60 L580 60"/>
+  </svg></div>
+  <div class="chips"><span class="tag t-open">pilna poprawka bez bypassu?</span><span class="tag t-open">fork PR: zgoda dla first-time czy wszystkich?</span><span class="tag t-ass">duplikaty checków</span><span class="tag t-ass">docker na forku</span><span class="tag t-ass">Dependabot po części 2</span><span class="tag t-inf">poprawić przykład #12 w issue</span></div>
+  <table><tr><th>Pojęcie</th><th>Znaczenie</th></tr>
+    <tr><td>ruleset</td><td>reguły dla wzorca gałęzi; tu: <code>~DEFAULT_BRANCH</code></td></tr>
+    <tr><td>required status check</td><td>check, który musi być zielony przed merge'em</td></tr>
+    <tr><td>integration_id 15368</td><td>GitHub Actions jako jedyne uznane źródło checków</td></tr>
+    <tr><td>bypass actor</td><td>ktoś, kogo reguły nie dotyczą; u nas nikt</td></tr>
+    <tr><td>sha_pinning_required</td><td>akcja musi mieć <code>@</code> + 40 znaków SHA</td></tr>
+  </table>
+  <footer>2026-12-01 · gałąź <code>ci/repo-protection</code> · Źródła: issue #26, <code>.github/workflows/ci.yml</code>, ruleset 28517736 (<code>gh api</code>), <code>gh run list</code>, PR #12 i #22, plan <code>2026-11-24-ci-hardening.md</code>, dokumentacja REST (rulesets). Czasy w UTC.</footer>
+</section>
+</main>
+<script>
+(function(){
+var root=document.documentElement;
+try{var sv=localStorage.getItem('t26-theme');if(sv)root.dataset.theme=sv;}catch(e){}
+document.getElementById('themeBtn').onclick=function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('t26-theme',root.dataset.theme);}catch(e){}};
+var side=document.getElementById('side'),mb=document.getElementById('menuBtn');
+mb.onclick=function(){mb.setAttribute('aria-expanded',side.classList.toggle('open'));};
+side.addEventListener('click',function(e){if(e.target.closest('a'))side.classList.remove('open');});
+var bar=document.getElementById('progress');
+function sc(){var h=document.documentElement,p=h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0;bar.style.width=p+'%';bar.setAttribute('aria-valuenow',Math.round(p));}
+document.addEventListener('scroll',sc,{passive:true});sc();
+var links=document.querySelectorAll('nav a');
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){for(var i=0;i<links.length;i++){links[i].classList.toggle('active',links[i].getAttribute('href')==='#'+en.target.id);}}});},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('section.chapter').forEach(function(s){io.observe(s);});}
+var revs=document.querySelectorAll('.rev');
+for(var i=0;i<revs.length;i++){revs[i].onclick=function(){var a=this.nextElementSibling;a.hidden=!a.hidden;this.setAttribute('aria-expanded',String(!a.hidden));};}
+})();
+
+(function(){
+var D={
+ dev:['Ty','Jedyna osoba z prawem zapisu. Pushujesz gałęzie i mergujesz PR-y. Od 2026-12-01 prosto na main nic nie wypchniesz.','Settings → Collaborators'],
+ token:['Skradziony token','Scenariusz z kampanii wfx-loot: token z prawem zapisu pozwalał pushować na main i wysyłać fałszywe zielone statusy. Ruleset odrzuca push i ignoruje statusy spoza app 15368.','issue #26, audyt 2026-11-24'],
+ dep:['Dependabot','Otwiera PR-y z aktualizacjami (co tydzień) i aktualizacje bezpieczeństwa. Jego PR-y przechodzą przez ten sam ruleset: #67 CLEAN, #69 BLOCKED.','.github/dependabot.yml'],
+ ruleset:['Ruleset main ✓','4 reguły: deletion, non_fast_forward, pull_request (0 akceptacji), required_status_checks (4 joby, app 15368). Bypass pusty. Założony 2026-12-01 22:01 UTC.','Settings → Rules → Rulesets, id 28517736'],
+ main:['main','Gałąź domyślna. Każdy push (czyli merge PR) uruchamia CI, a job docker wypycha obrazy :sha i :latest.','ci.yml:194, 202'],
+ ci:['ci.yml','Jeden workflow, triggery push i pull_request bez filtrów. Joby: frontend i backend równolegle, potem e2e, potem docker. Akcje przypięte do SHA.','.github/workflows/ci.yml:3-5, 18-155'],
+ app:['GitHub Actions (app 15368)','Uruchamia joby i zapisuje ich wynik jako check runs. Tylko te checki ruleset uznaje za pieczątki.','integration_id w rulesecie'],
+ perms:['⚠ Actions permissions','Dziś allowed_actions: all i sha_pinning_required: false. Część 2 zawęzi to do akcji GitHuba i trzech akcji docker/*, wszystkie po pełnym SHA.','Settings → Actions → General'],
+ ghcr:['GHCR','Rejestr obrazów. Push tylko z main (push: github.ref == refs/heads/main), obrazy teamable-backend i teamable-frontend.','ci.yml:194, 202']
+};
+var panel=document.getElementById('diagPanel'),nodes=document.querySelectorAll('#c3 .node.hot');
+function show(n){for(var i=0;i<nodes.length;i++)nodes[i].classList.remove('sel');n.classList.add('sel');var d=D[n.getAttribute('data-id')];
+ panel.innerHTML='<h4>'+d[0]+'</h4><p>'+d[1]+'</p><div class="file">'+d[2]+'</div>';}
+for(var i=0;i<nodes.length;i++){(function(n){n.addEventListener('click',function(){show(n);});
+ n.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();show(n);}});})(nodes[i]);}
+})();
+
+var SIM=(function(){
+var SC={
+ s1:[{n:'PR #12',who:'ty',kind:'pr',start:'20:48',ci:7,res:'ok',at:10},{n:'ae3c0ec na gałęzi',who:'ty',kind:'branch',start:'21:06',ci:0,res:'ok',at:0}],
+ s2:[{n:'#67 minor-patch',who:'dependabot',kind:'pr',start:'03:28',ci:9,res:'ok',at:20},{n:'#69 coverage-v8',who:'dependabot',kind:'pr',start:'03:29',ci:1,res:'fail',at:20}],
+ s3:[{n:'push z tokenem',who:'atak',kind:'push',start:'21:00',ci:0,res:'ok',at:0},{n:'force push',who:'atak',kind:'force',start:'21:02',ci:0,res:'ok',at:0},{n:'PR + fałszywy status',who:'atak',kind:'fake',start:'21:03',ci:6,res:'fail',at:1}],
+ s4:[{n:'fix: 1. klik',who:'ty',kind:'pr',start:'10:00',ci:8,res:'ok',at:3},{n:'fix: 2. klik',who:'ty',kind:'pr',start:'10:00',ci:8,res:'ok',at:9}],
+ s5:[{n:'PR A',who:'ty',kind:'pr',start:'10:00',ci:8,res:'ok',at:9},{n:'PR B',who:'ty',kind:'pr',start:'10:02',ci:8,res:'ok',at:10}]
+};
+var WHO={ty:'Ty',dependabot:'Dependabot',atak:'atakujący'};
+var KIND={pr:'merge PR',push:'push na main',force:'force push',delete:'usunięcie main',fake:'PR + status z API',branch:'push na gałąź'};
+var RES={ok:'zielone',fail:'czerwone'};
+var st={cfg:'po',sc:'s1',rows:[],t:0};
+function toMin(s){var m=/^(\d{1,2}):(\d{2})$/.exec(String(s).trim());return m?(+m[1])*60+(+m[2]):0;}
+function fmt(m){m=((Math.round(m)%1440)+1440)%1440;var h=Math.floor(m/60),mm=m%60;return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm;}
+function clone(a){return JSON.parse(JSON.stringify(a));}
+function prep(){st.rows.forEach(function(r){r.s=toMin(r.start);r.ci=Math.max(0,+r.ci||0);r.at=Math.max(0,+r.at||0);r.T=r.s+r.at;});}
+function judge(r,cfg,landed){
+ if(r.kind==='branch')return {st:'skip',why:'push na gałąź: main bez zmian'};
+ if(cfg==='przed'){
+  if(r.kind==='push')return {st:'land',bad:true,why:'push prosto na main, bez CI'};
+  if(r.kind==='force')return {st:'land',bad:true,why:'historia main przepisana'};
+  if(r.kind==='delete')return {st:'land',bad:true,why:'main usunięty'};
+  var w=[];if(r.at<r.ci)w.push('CI jeszcze trwało');else if(r.res==='fail')w.push('CI czerwone');
+  if(r.kind==='fake')w.push('podrobiony zielony status');
+  return {st:'land',bad:w.length>0,why:w.length?w.join(', '):'CI zielone'};
+ }
+ if(r.kind==='push')return {st:'rej',why:'pull_request: zmiany tylko przez PR'};
+ if(r.kind==='force')return {st:'rej',why:'non_fast_forward: zakaz przepisywania historii'};
+ if(r.kind==='delete')return {st:'rej',why:'deletion: zakaz usuwania'};
+ if(r.at<r.ci)return {st:'block',why:'CI trwa do '+fmt(r.s+r.ci)};
+ if(r.res==='fail')return {st:'block',why:(r.kind==='fake'?'status z API się nie liczy; ':'')+'CI czerwone'};
+ if(cfg==='akcept1'){if(r.who==='ty')return {st:'block',appr:true,why:'1 akceptacja: własnego PR nie zatwierdzisz'};
+  if(r.who==='atak')return {st:'block',why:'czeka na Twoją akceptację'};}
+ if(cfg==='strict'){for(var i=0;i<landed.length;i++){var L=landed[i];if(L.T>r.s&&L.T<=r.T)return {st:'block',strict:true,why:'gałąź nieaktualna: main zmienił się o '+fmt(L.T)+' ('+L.n+')'};}}
+ return {st:'land',bad:false,why:'CI zielone'+(cfg==='akcept1'?' + Twoja akceptacja':'')};
+}
+function evaluate(rows,cfg){
+ var order=rows.map(function(r,i){return i;}).sort(function(a,b){return rows[a].T-rows[b].T;});
+ var landed=[],out=[];
+ order.forEach(function(i){var r=rows[i],j=judge(r,cfg,landed);out[i]=j;if(j.st==='land')landed.push(r);});
+ return out;
+}
+function verdict(rows,res){
+ var i;for(i=0;i<rows.length;i++)if(res[i].st==='land'&&res[i].bad)return ['bad','✕ Na main trafiło: '+rows[i].n+' ('+res[i].why+')'];
+ for(i=0;i<rows.length;i++)if(res[i].appr)return ['bad','✕ Ruleset blokuje Twoje własne PR-y: solo nie zatwierdzisz siebie ('+rows[i].n+')'];
+ for(i=0;i<rows.length;i++)if(res[i].strict)return ['meh','~ '+rows[i].n+' czeka na update gałęzi i nowe CI: bezpieczniej, ale wolniej'];
+ for(i=0;i<rows.length;i++)if(rows[i].kind==='branch')return ['meh','~ main zielony, ale '+rows[i].n+' nie trafił na main: tego żaden ruleset nie łapie'];
+ return ['good','✓ Na main trafił tylko kod z zielonym CI'];
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function opts(map,v){var h='';for(var k in map)h+='<option value="'+k+'"'+(k===v?' selected':'')+'>'+map[k]+'</option>';return h;}
+function renderTable(){
+ var tb=document.querySelector('#simTable tbody'),h='';
+ st.rows.forEach(function(r,i){h+='<tr data-i="'+i+'"><td><input class="w" data-f="n" value="'+esc(r.n)+'" aria-label="Nazwa"></td>'+
+  '<td><select data-f="who" aria-label="Kto">'+opts(WHO,r.who)+'</select></td><td><select data-f="kind" aria-label="Co">'+opts(KIND,r.kind)+'</select></td>'+
+  '<td><input data-f="start" value="'+esc(r.start)+'" aria-label="Start HH:MM"></td><td><input data-f="ci" type="number" min="0" value="'+r.ci+'" aria-label="CI w minutach"></td>'+
+  '<td><select data-f="res" aria-label="Wynik CI">'+opts(RES,r.res)+'</select></td><td><input data-f="at" type="number" min="0" value="'+r.at+'" aria-label="Akcja po minutach"></td>'+
+  '<td><button class="del" aria-label="Usuń wiersz">✕</button></td></tr>';});
+ tb.innerHTML=h;
+}
+function bounds(){var lo=1e9,hi=-1e9;st.rows.forEach(function(r){lo=Math.min(lo,r.s);hi=Math.max(hi,r.T,r.s+r.ci);});if(lo>hi){lo=0;hi=10;}return [lo-2,hi+3];}
+function stateAt(r,j,t){
+ if(t<r.s)return 'jeszcze nie ma';
+ if(t<r.T){if(r.ci>0)return t<r.s+r.ci?'CI trwa':'CI '+RES[r.res];return 'czeka';}
+ if(j.st==='land')return j.bad?'na main ⚠':'na main ✓';
+ if(j.st==='block')return 'zablokowane ✕';if(j.st==='rej')return 'odrzucone ✕';return 'tylko gałąź';
+}
+function draw(){
+ prep();var res=evaluate(st.rows,st.cfg),b=bounds(),sl=document.getElementById('tSlider');
+ sl.min=b[0];sl.max=b[1];if(st.t<b[0]||st.t>b[1])st.t=b[1];sl.value=st.t;var t=+st.t;
+ document.getElementById('tLabel').textContent=fmt(t);
+ var W=700,L=160,R=20,rowH=30,H=st.rows.length*rowH+30,span=Math.max(1,b[1]-b[0]);
+ function X(m){return L+(m-b[0])/span*(W-L-R);}
+ var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Paski: CI i próby zapisu do main">';
+ st.rows.forEach(function(r,i){var y=10+i*rowH,j=res[i];
+  s+='<text class="evt" x="6" y="'+(y+15)+'">'+esc(r.n).slice(0,22)+'</text>';
+  if(r.ci>0)s+='<rect x="'+X(r.s)+'" y="'+(y+5)+'" width="'+Math.max(2,X(r.s+r.ci)-X(r.s))+'" height="12" rx="3" fill="'+(r.res==='ok'?'var(--ok)':'var(--del)')+'" opacity=".45"/>';
+  var x=X(r.T);
+  if(j.st==='land')s+='<circle cx="'+x+'" cy="'+(y+11)+'" r="6" fill="'+(j.bad?'var(--del)':'var(--ok)')+'"/>';
+  else if(j.st==='skip')s+='<rect x="'+(x-5)+'" y="'+(y+6)+'" width="10" height="10" fill="var(--faint)" transform="rotate(45 '+x+' '+(y+11)+')"/>';
+  else s+='<text x="'+(x-5)+'" y="'+(y+16)+'" fill="var(--del)" font-size="16" font-weight="700">×</text>';
+ });
+ var tx=X(t);s+='<line x1="'+tx+'" y1="0" x2="'+tx+'" y2="'+(H-14)+'" stroke="var(--accent)" stroke-dasharray="4 3"/>';
+ s+='<text class="axt" x="'+L+'" y="'+(H-2)+'">'+fmt(b[0])+'</text><text class="axt" x="'+(W-R-34)+'" y="'+(H-2)+'">'+fmt(b[1])+'</text></svg>';
+ document.getElementById('simBars').innerHTML=s;
+ var c='',onMain=[],badMain=false;
+ st.rows.forEach(function(r,i){var j=res[i];c+='<div><b>'+esc(r.n)+'</b><br>'+stateAt(r,j,t)+'</div>';if(j.st==='land'&&r.T<=t){onMain.push(r.n);if(j.bad)badMain=true;}});
+ c+='<div style="border-color:var(--accent)"><b>main teraz</b><br>'+(onMain.length?esc(onMain.join(', ')):'bez zmian')+(badMain?' ⚠':'')+'</div>';
+ document.getElementById('simCards').innerHTML=c;
+ var v=verdict(st.rows,res),vd=document.getElementById('simVerdict');vd.className='verdict '+v[0];vd.textContent=v[1];vd.setAttribute('data-kind',v[0]);
+ var ev=[];st.rows.forEach(function(r,i){var j=res[i];
+  ev.push({t:r.s,x:r.n+': '+(r.kind==='pr'||r.kind==='fake'?'PR gotowy, CI startuje':KIND[r.kind])});
+  if(r.ci>0)ev.push({t:r.s+r.ci,x:r.n+': CI '+RES[r.res]});
+  if(r.kind!=='branch')ev.push({t:r.T,x:r.n+': '+(j.st==='land'?'na main':j.st==='block'?'zablokowane':'odrzucone')+' · '+j.why});});
+ ev.sort(function(a,b){return a.t-b.t;});
+ document.getElementById('simLog').innerHTML=ev.map(function(e){return '<div'+(e.t>t?' class="fut"':'')+'>'+fmt(e.t)+'  '+esc(e.x)+'</div>';}).join('');
+}
+function setSeg(id,attr,val){var bs=document.querySelectorAll('#'+id+' button');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',String(bs[i].getAttribute(attr)===val));}
+function load(sc){st.sc=sc;st.rows=clone(SC[sc]);st.t=1e9;setSeg('scSeg','data-sc',sc);renderTable();draw();}
+function cfg(c){st.cfg=c;st.t=1e9;setSeg('cfgSeg','data-cfg',c);draw();}
+document.getElementById('cfgSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(b)cfg(b.getAttribute('data-cfg'));});
+document.getElementById('scSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(b)load(b.getAttribute('data-sc'));});
+document.getElementById('tSlider').addEventListener('input',function(){st.t=+this.value;draw();});
+var tb=document.querySelector('#simTable tbody');
+tb.addEventListener('change',function(e){var el=e.target,tr=el.closest('tr');if(!tr||!el.getAttribute('data-f'))return;var r=st.rows[+tr.getAttribute('data-i')],f=el.getAttribute('data-f');
+ r[f]=(f==='ci'||f==='at')?(+el.value||0):el.value;st.t=1e9;draw();});
+tb.addEventListener('click',function(e){var b=e.target.closest('button.del');if(!b)return;st.rows.splice(+b.closest('tr').getAttribute('data-i'),1);renderTable();st.t=1e9;draw();});
+document.getElementById('addRow').onclick=function(){var last=st.rows[st.rows.length-1];prep();
+ st.rows.push({n:'nowy PR',who:'ty',kind:'pr',start:last?fmt(last.s+5):'12:00',ci:8,res:'ok',at:10});renderTable();st.t=1e9;draw();};
+load('s1');
+return {load:load,cfg:cfg,verdictKind:function(){return document.getElementById('simVerdict').getAttribute('data-kind');},rows:function(){return st.rows;}};
+})();
+
+(function(){
+var P={p67:{via:'pr',ci:'ok',src:'app'},p69:{via:'pr',ci:'fail',src:'app'},prun:{via:'pr',ci:'run',src:'app'},push:{via:'push',ci:'none',src:'app'},
+ force:{via:'force',ci:'none',src:'app'},fake:{via:'pr',ci:'fail',src:'api'},del:{via:'delete',ci:'none',src:'app'}};
+var VIA={pr:'merge PR',push:'git push',force:'git push --force',delete:'usunięcie gałęzi'};
+var sel=document.getElementById('c1Preset'),cust=document.getElementById('c1Custom');
+function pad(s){while(s.length<24)s+=' ';return s;}
+function line(k,v,cls){return pad(k)+'= '+(cls?'<span class="'+cls+'">'+v+'</span>':v)+'\n';}
+function run(){
+ var k=sel.value;cust.hidden=k!=='custom';
+ var p=k==='custom'?{via:document.getElementById('c1Via').value,ci:document.getElementById('c1Ci').value,src:document.getElementById('c1Src').value}:P[k];
+ var o='',ok=p.via==='pr'&&p.ci==='ok';
+ o+=line('cel','refs/heads/main (~DEFAULT_BRANCH)');
+ o+=line('operacja',VIA[p.via]);
+ o+=line('deletion',p.via==='delete'?'BLOKUJE':'OK',p.via==='delete'?'n':'y');
+ o+=line('non_fast_forward',p.via==='force'?'BLOKUJE':'OK',p.via==='force'?'n':'y');
+ o+=line('pull_request',p.via==='pr'?'OK (PR, 0 akceptacji)':p.via==='delete'?'nie dotyczy':'BLOKUJE (zmiana bez PR)',p.via==='pr'?'y':p.via==='delete'?'':'n');
+ var ch={ok:'frontend ✓ backend ✓ e2e ✓ docker ✓',run:'⏳ trwają',fail:'frontend ✗ (e2e, docker: skipped)',none:'brak'}[p.ci];
+ o+=line('checki z app 15368',ch);
+ if(p.src==='api')o+=line('status z API','zielony, ale źródło ≠ 15368 → ignorowany','n');
+ o+=line('required_status_checks',p.via==='pr'?(p.ci==='ok'?'OK':'BLOKUJE'):'nie oceniane',p.via==='pr'?(p.ci==='ok'?'y':'n'):'');
+ o+=line('bypass_actors','[] (nikt, także admin)');
+ o+=line('przed (bez rulesetu)','WCHODZI'+(p.via==='delete'?' (main usunięty)':p.via==='force'?' (historia przepisana)':''),ok?'y':'n');
+ o+=line('po (ruleset)',ok?'WCHODZI':'ODRZUCONE',ok?'y':'n');
+ var cm={pr:ok?'# zielony PR: recepcja wpina stronę':p.ci==='run'?'# przycisk Merge aktywny dopiero po końcu CI':'# czerwone CI blokuje merge, podrobiona pieczątka nic nie zmienia',
+  push:'# push prosto na main odrzucony, nawet dla admina',force:'# force push odrzucony dwiema regułami',delete:'# main nie da się usunąć'}[p.via];
+ o+='<span class="c">'+cm+'</span>';
+ var out=document.getElementById('c1Out');out.innerHTML=o;out.setAttribute('data-result',ok?'in':'out');
+}
+sel.onchange=run;['c1Via','c1Ci','c1Src'].forEach(function(id){document.getElementById(id).onchange=run;});run();
+})();
+
+(function(){
+var P=[['actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1','ci.yml · checkout v7.0.1'],
+ ['actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1','ci.yml · setup-node v7.1.0'],
+ ['actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9','ci.yml · upload-artifact v7.0.2'],
+ ['docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550','ci.yml · login-action v4.8.0'],
+ ['docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302','ci.yml · metadata-action v6.2.0'],
+ ['docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc','ci.yml · build-push-action v7.4.0'],
+ ['actions/checkout@v4','test z AC: akcja po tagu'],
+ ['sigstore/cosign-installer@v4.1.3','plan Etapu 5'],['imjasonh/setup-crane@v0.7','plan Etapu 5'],
+ ['evil/exfiltrate@0123456789abcdef0123456789abcdef01234567','atak: obca akcja, przypięta']];
+var BASE=['docker/login-action@*','docker/metadata-action@*','docker/build-push-action@*'],E5=['sigstore/cosign-installer@*','imjasonh/setup-crane@*'];
+var sel=document.getElementById('c2Preset'),free=document.getElementById('c2Free'),e5=document.getElementById('c2Etap5');
+sel.innerHTML=P.map(function(p){return '<option value="'+p[0]+'">'+p[1]+': '+p[0].split('@')[0]+'</option>';}).join('');
+function pad(s){while(s.length<16)s+=' ';return s;}
+function line(k,v,cls){return pad(k)+'= '+(cls?'<span class="'+cls+'">'+v+'</span>':v)+'\n';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function run(){
+ var raw=(free.value.trim()||sel.value),o='',out=document.getElementById('c2Out'),verdict;
+ o+=line('uses',esc(raw));
+ if(raw.indexOf('./')===0){o+=line('typ','akcja lokalna z tego repo');o+=line('po części 2','URUCHOMI','y');o+='<span class="c"># lista i SHA nie dotyczą akcji lokalnych [założenie]</span>';verdict='ok';}
+ else if(raw.indexOf('docker://')===0){o+=line('typ','obraz Dockera');o+='<span class="c"># poza modelem tego kalkulatora</span>';verdict='na';}
+ else if(raw.indexOf('@')<0){o+=line('ref','brak','n');o+='<span class="c"># bez @ref GitHub nie uruchomi workflow</span>';verdict='bad';}
+ else{
+  var at=raw.lastIndexOf('@'),path=raw.slice(0,at),ref=raw.slice(at+1),parts=path.split('/'),owner=parts[0],repo=parts.slice(0,2).join('/');
+  var sha=/^[0-9a-f]{40}$/.test(ref),gh=owner==='actions'||owner==='github';
+  var pats=BASE.concat(e5.checked?E5:[]),hit='';pats.forEach(function(p){if(p.split('@')[0]===repo)hit=p;});
+  o+=line('właściciel',esc(owner));o+=line('ref',esc(ref));
+  o+=line('pełny SHA',sha?'tak (40 znaków hex)':'nie ('+esc(ref).length+' znaków)',sha?'y':'n');
+  o+=line('GitHub-owned',gh?'tak':'nie',gh?'y':'');
+  o+=line('na liście',hit?'tak ('+hit+')':'nie',hit?'y':(gh?'':'n'));
+  o+=line('dziś','URUCHOMI (allowed_actions: all)','y');
+  var ok=(gh||!!hit)&&sha;o+=line('po części 2',ok?'URUCHOMI':'ODRZUCONA',ok?'y':'n');
+  var why=[];if(!gh&&!hit)why.push('spoza listy');if(!sha)why.push('przypięta po tagu, nie po SHA');
+  o+='<span class="c"># '+(ok?'zaufane źródło i plomba z numerem seryjnym':why.join(' + '))+(!ok&&hit&&!sha?' (samo dopisanie do listy nie wystarczy)':'')+'</span>';
+  verdict=ok?'ok':'bad';
+ }
+ out.innerHTML=o;out.setAttribute('data-result',verdict);
+}
+sel.onchange=function(){free.value='';run();};free.oninput=run;e5.onchange=run;run();
+})();
+
+(function(){
+var a=document.getElementById('slCi'),b=document.getElementById('slAt'),out=document.getElementById('slOut');
+function run(){var x=+a.value,y=+b.value;document.getElementById('slCiV').textContent=x+' min';document.getElementById('slAtV').textContent=y+' min';
+ if(y<x){out.className='verdict bad';out.textContent='Przed: wchodzi kod, którego CI jeszcze nie sprawdziło. Po: Merge zablokowany do minuty '+x+'. Granica: klik przed końcem CI ('+x+' min).';}
+ else{out.className='verdict good';out.textContent='Przed i po: wchodzi kod z zielonym CI. Ruleset nic tu nie zmienia, bo klikasz po '+x+' min CI.';}}
+a.oninput=run;b.oninput=run;run();
+})();
+</script>
+</body>
+</html>

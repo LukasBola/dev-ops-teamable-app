@@ -189,7 +189,11 @@ Wynik po przejściu na Node 24 (#24): grupa minor-patch, przebudowana przez Depe
 Każda pozycja ma teraz swoje issue i miejsce na tablicy [Teamable — rozwój](https://github.com/users/LukasBola/projects/1). Szczegóły i kryteria akceptacji są w issue.
 
 - [x] **Node 20 → 24 LTS:** #24, ADR-0014 (Zaakceptowany w #29).
-- [ ] **Ochrona repo:** ruleset na `main` i „Allow select actions” z wymogiem pełnego SHA: #26.
+- [x] **Ochrona repo:** ruleset na `main` i „Allow select actions” z wymogiem pełnego SHA: #26. Ustawienia są po stronie GitHuba, nie w plikach repo:
+  - Ruleset `main: PR + green CI` (2026-12-01): wymagany PR (0 akceptacji), zielone `frontend`, `backend`, `e2e`, `docker`, blokada force push i usunięcia, pusta lista bypass.
+  - Actions permissions (2026-12-28): `allowed_actions` `all` → `selected`, `sha_pinning_required` `false` → `true`; dozwolone akcje GitHuba oraz `docker/login-action@*`, `docker/metadata-action@*`, `docker/build-push-action@*`; „verified creators” wyłączone.
+  - Próby (2026-12-28): push prosto na `main` odrzucony (GH013); akcja po tagu i akcja spoza listy → `startup_failure`; CI na gałęzi testowej zielone.
+  - Nowa akcja spoza listy (np. `sigstore/cosign-installer` w Etapie 5) wymaga najpierw dopisania w Settings → Actions.
 - [ ] **Dependabot alerts:** #32.
 - [ ] **`concurrency` w `ci.yml`** (wyścig o `latest` z 2026-11-24): #30.
 - [ ] **Sprzątanie gałęzi** i automatyczne usuwanie po merge'u: #31.
