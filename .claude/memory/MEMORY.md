@@ -1,5 +1,6 @@
 - [tsgo breaks Vue plugin](tsgo-breaks-vue-plugin.md) — tsgo enabled globally → `.vue` imports show ts(2307) in editor; fix via useTsgo:false
 - [No auto worktrees](no-auto-worktrees.md) — teamable: work on regular branches, worktree only on explicit request
-- [Etap 5 CD status](etap5-cd-status.md) — parked; CI hardening PR #12 first (2026-11-24); resume with cosign-key, push/PR and execution-method questions
+- [Etap 5 CD status](etap5-cd-status.md) — docs on main, no code yet; start with #41; allow-list cosign/crane actions before use
 - [gh CLI, not GitHub MCP](gh-cli-not-github-mcp.md) — teamable: GitHub work via gh; MCP plugin disabled 2026-11-28
-- [Next task: #30](next-task-issue-30.md) — teamable: agreed scope for ci/concurrency PR + rationale fixes + branch cleanup (2026-11-28)
+- [Next task status](next-task-status.md) — teamable 2026-12-28: #26, #32 done; next = #85, then #41; #81 deferred
+- [Explain simply, BLUF](explain-simply-bluf.md) — plain Polish, BLUF first, user learns from the project
