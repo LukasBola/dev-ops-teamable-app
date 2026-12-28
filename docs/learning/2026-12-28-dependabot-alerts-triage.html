@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#32 · alerty Dependabota i triage podatności</title>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#121821; --panel:#161d27; --panel2:#1c2533; --line:#2a3546; --line2:#3a475b;
+  --text:#e6edf3; --muted:#9aa7b6; --faint:#6e7b8c; --accent:#7aa2ff;
+  --ok:#3fb950; --okbg:rgba(63,185,80,.12); --new:#58a6ff; --newbg:rgba(88,166,255,.12);
+  --mod:#d29922; --modbg:rgba(210,153,34,.13); --del:#f85149; --delbg:rgba(248,81,73,.12);
+  --inf:#bc8cff; --infbg:rgba(188,140,255,.12); --open:#ff7bb0; --openbg:rgba(255,123,176,.12);
+  --code:#0a0e14; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif; --r:10px;
+}
+[data-theme="light"]{
+  --bg:#fbfbfd; --bg2:#f3f4f8; --panel:#fff; --panel2:#f5f7fb; --line:#dde2ea; --line2:#c6cdd8;
+  --text:#1b2330; --muted:#536071; --faint:#7d8898; --accent:#3358d4;
+  --ok:#1a7f37; --okbg:rgba(26,127,55,.09); --new:#0969da; --newbg:rgba(9,105,218,.08);
+  --mod:#9a6700; --modbg:rgba(154,103,0,.10); --del:#cf222e; --delbg:rgba(207,34,46,.08);
+  --inf:#8250df; --infbg:rgba(130,80,223,.09); --open:#bf3989; --openbg:rgba(191,57,137,.08); --code:#f6f8fa;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans)}
+code{font-family:var(--mono);font-size:.88em}
+:not(pre)>code{background:var(--panel2);border:1px solid var(--line);padding:.08em .38em;border-radius:5px}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--inf));z-index:50}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#fff;padding:6px 12px;border-radius:6px;z-index:60}.skip:focus{left:8px}
+aside{position:fixed;inset:0 auto 0 0;width:286px;background:var(--bg2);border-right:1px solid var(--line);padding:22px 16px;overflow-y:auto;z-index:20}
+main{margin-left:286px;padding:40px 48px 120px;max-width:1040px}
+.brand{font-weight:700;font-size:15px;margin:0 6px 4px}.brand small{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+nav ol{list-style:none;margin:18px 0;padding:0;counter-reset:ch}
+nav li a{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:14px}
+nav li a::before{counter-increment:ch;content:counter(ch,decimal-leading-zero);font:12px var(--mono);color:var(--faint);min-width:20px}
+nav li a:hover{background:var(--panel);color:var(--text)}
+nav li a.active{background:var(--panel2);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+button{font:inherit;font-size:13.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{margin:18px 6px 0;font-size:12.5px;color:var(--muted)}.legend div{display:flex;align-items:center;gap:8px;margin:5px 0}
+#menuBtn{display:none;position:fixed;top:12px;right:12px;z-index:30}
+h1{font-size:34px;line-height:1.2;margin:8px 0 6px}h2{font-size:26px;margin:0 0 6px}h3{font-size:18.5px;margin:30px 0 8px}h4{font-size:15.5px;margin:18px 0 6px}
+.eyebrow{font:600 12.5px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:1px}
+.lead{font-size:18px;color:var(--muted)}
+section.chapter{padding:56px 0 8px;border-top:1px solid var(--line)}section.chapter:first-of-type{border-top:0;padding-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.callout{border-left:3px solid var(--accent);background:var(--panel);border-radius:0 var(--r) var(--r) 0;padding:12px 16px;margin:14px 0}
+.callout.ok{border-color:var(--ok);background:var(--okbg)}.callout.warn{border-color:var(--mod);background:var(--modbg)}
+.callout.risk{border-color:var(--del);background:var(--delbg)}.callout.inf{border-color:var(--inf);background:var(--infbg)}
+.callout.open{border-color:var(--open);background:var(--openbg)}.callout>strong:first-child{display:block}
+.tldr{background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:14px;padding:20px 22px;margin:18px 0}
+.tldr h3{margin:0 0 8px;font-size:15px;font-family:var(--mono);color:var(--accent);text-transform:uppercase}
+.tag{display:inline-flex;font:600 11.5px var(--mono);padding:2px 7px;border-radius:999px;border:1px solid;white-space:nowrap}
+.t-ver{color:var(--ok);background:var(--okbg)}.t-new{color:var(--new);background:var(--newbg)}.t-mod{color:var(--mod);background:var(--modbg)}
+.t-del{color:var(--del);background:var(--delbg)}.t-inf{color:var(--inf);background:var(--infbg)}.t-open{color:var(--open);background:var(--openbg)}
+.t-ass{color:var(--mod);border-style:dashed}
+pre{background:var(--code);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;overflow-x:auto;font:13.5px/1.6 var(--mono);margin:12px 0}
+pre .c{color:var(--faint);font-style:italic}pre .k{color:#ff7b72}pre .s{color:#a5d6ff}pre .e{color:#d2a8ff}
+[data-theme="light"] pre .k{color:#cf222e}[data-theme="light"] pre .s{color:#0a3069}[data-theme="light"] pre .e{color:#8250df}
+pre .add{display:block;background:var(--okbg);box-shadow:inset 3px 0 0 var(--ok);margin:0 -16px;padding:0 16px}
+pre .rem{display:block;background:var(--delbg);box-shadow:inset 3px 0 0 var(--del);margin:0 -16px;padding:0 16px;text-decoration:line-through}
+.file{font:12.5px var(--mono);color:var(--muted);margin-bottom:-6px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:10px 0}
+details>summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none;display:flex;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸";color:var(--accent);transition:transform .2s}details[open]>summary::before{transform:rotate(90deg)}
+details>.body{padding:0 18px 14px;border-top:1px dashed var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:13px;text-transform:uppercase}
+.wwh{display:grid;grid-template-columns:150px 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:12px 0}
+.wwh div{padding:9px 14px;border-bottom:1px solid var(--line)}
+.wwh div:nth-child(odd){background:var(--panel2);font:600 12.5px var(--mono);color:var(--muted);text-transform:uppercase}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:14px 0;overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:640px}
+.cap{font-size:13px;color:var(--muted)}
+.hot{cursor:pointer}.hot:hover rect,.hot:focus rect{stroke:var(--accent);stroke-width:2}
+.sim-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line2)}.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.rows input{width:84px;font:13px var(--mono);background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:4px 6px}.rows input.w{width:110px}
+.verdict{font-weight:600;padding:10px 14px;border-radius:8px;margin:10px 0}
+.verdict.good{background:var(--okbg);color:var(--ok)}.verdict.bad{background:var(--delbg);color:var(--del)}.verdict.meh{background:var(--modbg);color:var(--mod)}
+.statebox{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.statebox div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.log{font:12.5px/1.7 var(--mono);max-height:220px;overflow:auto;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.log .fut{color:var(--faint)}
+.step{display:grid;grid-template-columns:44px 1fr;gap:14px;margin:12px 0}
+.step .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 16px var(--mono);border:2px solid var(--accent);color:var(--accent)}
+.kc{border-left:3px solid var(--inf)}
+textarea{width:100%;min-height:64px;background:var(--code);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px;font:14px var(--sans)}
+select{font:inherit;font-size:14px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:5px 8px}
+.pill{font:12px var(--mono);color:var(--muted)}
+footer{margin-top:60px;color:var(--faint);font-size:13px}
+@media (max-width:960px){aside{transform:translateX(-100%);transition:transform .25s}aside.open{transform:none}main{margin-left:0;padding:28px 18px}#menuBtn{display:block}.grid2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+.fade{animation:fade .45s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+
+.diag-wrap{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.diag-wrap .diagram svg{min-width:0}
+.diag-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-size:14.5px;min-height:180px}
+.diag-panel h4{margin:0 0 6px}
+.node rect{fill:var(--panel2);stroke:var(--line2);stroke-width:1.2}
+.node text{fill:var(--text);font:13px var(--sans)}.node text.s{fill:var(--muted);font:11.5px var(--mono)}
+.node.warn rect{stroke:var(--mod);stroke-width:2}.node.done rect{stroke:var(--ok);stroke-width:2}
+.node.sel rect{stroke:var(--accent);stroke-width:2.5}
+.edge{stroke:var(--line2);stroke-width:1.5;fill:none}
+.ax{stroke:var(--line2)}.axt{fill:var(--muted);font:11px var(--mono)}
+.evt{font:12px var(--sans);fill:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.calc-out{white-space:pre;font:13px/1.65 var(--mono)}
+.calc-out .y{color:var(--ok)}.calc-out .n{color:var(--del)}.calc-out .c{color:var(--faint)}
+.rows table input,.rows table select{font:12.5px var(--mono)}
+.rows td{padding:4px 5px}
+.q{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--inf);border-radius:0 var(--r) var(--r) 0;padding:10px 14px;margin:10px 0}
+.q .ans{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.hint{font-size:13.5px;color:var(--muted)}
+.bars svg{display:block;width:100%;height:auto;min-width:600px}
+.sl{display:grid;grid-template-columns:200px 1fr 70px;gap:10px;align-items:center;margin:6px 0}
+@media (max-width:960px){.diag-wrap{grid-template-columns:1fr}.sl{grid-template-columns:1fr}}
+@media (max-width:960px){table{display:block;overflow-x:auto}.seg{flex-wrap:wrap}.wwh{grid-template-columns:1fr}.grid2>*,.diag-wrap>*{min-width:0}select{max-width:100%}code{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<a class="skip" href="#c1">Przejdź do treści</a>
+<div id="progress" role="progressbar" aria-label="Postęp czytania" aria-valuemin="0" aria-valuemax="100"></div>
+<button id="menuBtn" aria-controls="side" aria-expanded="false">☰ Rozdziały</button>
+<aside id="side">
+  <div class="brand">Issue #32 · alerty Dependabota<small>Teamable · triage podatności</small></div>
+  <nav aria-label="Rozdziały"><ol><li><a href="#c1">Przegląd (BLUF)</a></li><li><a href="#c2">Pojęcia</a></li><li><a href="#c3">System dziś</a></li><li><a href="#c4">Problem i przyczyna</a></li><li><a href="#c5">Rozwiązanie</a></li><li><a href="#c6">Przed i po</a></li><li><a href="#c7">Symulator i kalkulatory</a></li><li><a href="#c8">Decyzje</a></li><li><a href="#c9">Plan dalej</a></li><li><a href="#c10">Weryfikacja</a></li><li><a href="#c11">Sprawdź się</a></li><li><a href="#c12">Model mentalny</a></li></ol></nav>
+  <button id="themeBtn" aria-label="Przełącz motyw">◐ Motyw</button>
+  <div class="legend">
+    <div><span class="tag t-ver">sprawdzone</span> w repo, na GitHubie lub w dokumentacji</div>
+    <div><span class="tag t-new">proponowane</span> po planowanej zmianie</div>
+    <div><span class="tag t-inf">wniosek</span> moje rozumowanie</div>
+    <div><span class="tag t-ass">założenie</span> niesprawdzone</div>
+    <div><span class="tag t-open">otwarte</span> do decyzji</div>
+    <div><span class="tag t-del">ryzyko</span> co może pójść źle</div>
+  </div>
+</aside>
+<main>
+<section class="chapter" id="c1"><div class="eyebrow">Rozdział 1 · BLUF</div><h1>Robot odpowiedział po minucie, my po 27 dniach</h1><p class="lead">Alerty Dependabota działają i dają gotowe poprawki. Brakuje kogoś, kto regularnie ocenia, co jest naprawdę groźne.</p><div class="tldr"><h3>TL;DR</h3><ul><li><b>Problem:</b> krytyczny alert <code>cross-spawn</code> czekał od 1 do 28 grudnia, choć PR z poprawką powstał po minucie. <span class="tag t-ver">sprawdzone</span></li><li><b>Przyczyna:</b> mamy alarm, ale nie mamy stałej chwili na jego przegląd. <span class="tag t-inf">wniosek</span></li><li><b>Rozwiązanie:</b> triage 10 otwartych alertów, trzy naprawy, trzy świadome odrzucenia i krótki przegląd co tydzień. <span class="tag t-new">proponowane</span></li><li><b>Przy okazji:</b> <code>vitest</code> trafia do produkcyjnego obrazu backendu, chociaż alert nazywa go „development”. <span class="tag t-ver">sprawdzone</span></li><li><b>Zapamiętaj:</b> <em>kolor alertu mówi, jak groźna jest dziura. Triage mówi, czy jest groźna u nas.</em></li></ul></div><div class="grid2"><div class="card"><h4 style="margin-top:0">Co się zmieni</h4><ul><li><code>mongodb</code> i <code>mongoose</code> podbite razem <span class="tag t-new">proponowane</span></li><li><code>vitest</code> i <code>coverage-v8</code> do 4.1.12 <span class="tag t-new">proponowane</span></li><li><code>minimatch</code> w korzeniu i frontendzie <span class="tag t-new">proponowane</span></li><li>3 alerty odrzucone z powodem <span class="tag t-new">proponowane</span></li><li>Decyzja zapisana w #32 <span class="tag t-new">proponowane</span></li></ul></div><div class="card"><h4 style="margin-top:0">Co bez zmian</h4><ul><li>Alerty i security updates: już włączone <span class="tag t-ver">sprawdzone</span></li><li>Kod aplikacji i API</li><li>Ruleset na <code>main</code>: PR-y Dependabota też muszą być zielone</li><li>Karencja 7 dni dla zwykłych aktualizacji</li></ul></div></div></section>
+<section class="chapter" id="c2"><div class="eyebrow">Rozdział 2 · Pojęcia podstawowe</div><h2>Repo jako SOR: kto krzyczy, a kto naprawdę krwawi</h2><p class="lead">Jedna analogia na całą prezentację: alert to pacjent na oddziale ratunkowym, a Ty robisz triage.</p><details open><summary>Alert (Dependabot alert)</summary><div class="body"><div class="wwh"><div>ELI5</div><div>Pacjent zgłasza się do rejestracji. Jeszcze nikt go nie leczy.</div><div>Technicznie</div><div>Wersja z lockfile pasuje do zakresu podatnych wersji w GitHub Advisory Database.</div><div>U nas</div><div>66 alertów od 27.11, dziś 10 otwartych. <span class="tag t-ver">sprawdzone</span></div><div>Granica analogii</div><div>Jedna paczka może dać kilku „pacjentów”: <code>cross-spawn</code> miał ich 9.</div></div></div></details><details><summary>Severity: kolor opaski</summary><div class="body"><div class="wwh"><div>ELI5</div><div>Jak groźna bywa ta choroba u kogokolwiek.</div><div>Technicznie</div><div>Low, medium, high, critical, zwykle na podstawie CVSS. Nie wie nic o naszej aplikacji.</div><div>U nas</div><div><code>cross-spawn</code> był critical, a <code>mongodb</code> ma medium. <span class="tag t-ver">sprawdzone</span></div></div></div></details><details><summary>Osiągalność: stan pacjenta</summary><div class="body"><div class="wwh"><div>ELI5</div><div>Czy ten pacjent w ogóle ma kontakt z zarazkiem?</div><div>Technicznie</div><div>Czy używamy podatnej funkcji, na podatnej platformie, z danymi od atakującego.</div><div>U nas</div><div>Dziura w <code>mongodb</code> dotyczy logowania OIDC. W kodzie go nie ma. <span class="tag t-ver">sprawdzone</span></div></div></div></details><details><summary>Security update: automatyczna recepta</summary><div class="body"><div class="wwh"><div>ELI5</div><div>Automat od razu wypisuje lek, ale nie zawsze sprawdza, czy nie gryzie się z innymi.</div><div>Technicznie</div><div>PR podbijający paczkę do wersji z poprawką. Omija <code>cooldown</code>, a <code>update-types</code> go nie zatrzyma. <span class="tag t-ver">sprawdzone</span></div><div>U nas</div><div>#70 pomógł, #75 dał dwie kopie <code>mongodb</code> i czerwone CI. <span class="tag t-ver">sprawdzone</span></div></div></div></details><details><summary>Auto-dismiss: automat przy wejściu</summary><div class="body"><div class="wwh"><div>ELI5</div><div>Lekkie przypadki odsyła do domu, zanim dojdą do lekarza.</div><div>Technicznie</div><div>Reguła GitHuba dla zależności deweloperskich o małym wpływie, domyślnie włączona w repo publicznych. <span class="tag t-ver">sprawdzone</span></div><div>U nas</div><div>Zamknęła 3 alerty, w tym <code>parse5</code> o wadze high. <span class="tag t-ver">sprawdzone</span></div></div></div></details></section>
+<section class="chapter" id="c3"><div class="eyebrow">Rozdział 3 · Obecny system</div><h2>Droga alertu: od bazy podatności do main</h2><p class="lead">Kliknij węzeł (albo Tab, potem Enter). ⚠ oznacza miejsce, w którym utknęliśmy.</p><div class="diag-wrap"><div class="diagram"><svg viewBox="0 0 700 330" role="img" aria-label="Diagram: baza podatności i lockfile dają alert, alert przechodzi przez auto-dismiss, security update i triage, PR przez CI trafia do main"><path class="edge" d="M150 55 L215 85 M150 145 L215 110 M355 85 L420 45 M355 100 L420 125 M285 125 L285 180 M560 125 L560 180 M150 255 L215 275 M345 275 L490 225 M355 205 L490 205 M560 230 L560 265"/><g class="node hot " tabindex="0" role="button" data-id="db"><rect x="10" y="30" width="140" height="50" rx="8"/><text x="20" y="51">Advisory Database</text><text class="s" x="20" y="69">znane podatności</text></g><g class="node hot " tabindex="0" role="button" data-id="lock"><rect x="10" y="120" width="140" height="50" rx="8"/><text x="20" y="141">3 lockfile</text><text class="s" x="20" y="159">/, back, front</text></g><g class="node hot " tabindex="0" role="button" data-id="alert"><rect x="215" y="75" width="140" height="50" rx="8"/><text x="225" y="96">Alert</text><text class="s" x="225" y="114">10 otwartych</text></g><g class="node hot " tabindex="0" role="button" data-id="auto"><rect x="420" y="20" width="190" height="50" rx="8"/><text x="430" y="41">Auto-dismiss</text><text class="s" x="430" y="59">3 zamknięte</text></g><g class="node hot " tabindex="0" role="button" data-id="sec"><rect x="420" y="100" width="190" height="50" rx="8"/><text x="430" y="121">Security update</text><text class="s" x="430" y="139">PR albo błąd</text></g><g class="node hot warn" tabindex="0" role="button" data-id="triage"><rect x="215" y="180" width="140" height="50" rx="8"/><text x="225" y="201">⚠ Triage: Ty</text><text class="s" x="225" y="219">brak stałej pory</text></g><g class="node hot " tabindex="0" role="button" data-id="yml"><rect x="10" y="230" width="140" height="50" rx="8"/><text x="20" y="251">dependabot.yml</text><text class="s" x="20" y="269">co tydzień</text></g><g class="node hot " tabindex="0" role="button" data-id="ver"><rect x="215" y="250" width="130" height="50" rx="8"/><text x="225" y="271">Version update</text><text class="s" x="225" y="289">karencja 7 dni</text></g><g class="node hot " tabindex="0" role="button" data-id="pr"><rect x="490" y="180" width="150" height="50" rx="8"/><text x="500" y="201">PR + CI</text><text class="s" x="500" y="219">ruleset: 4 checki</text></g><g class="node hot " tabindex="0" role="button" data-id="main"><rect x="490" y="265" width="150" height="50" rx="8"/><text x="500" y="286">main</text><text class="s" x="500" y="304">alert → fixed</text></g></svg></div><div class="diag-panel" id="diagPanel" aria-live="polite"><h4>Wybierz węzeł</h4><p class="hint">Zobaczysz jego rolę i miejsce w repo.</p></div></div><div class="file">.github/dependabot.yml (fragment)</div><pre>cooldown:
+  default-days: 7                 <span class="c"># tylko version updates</span>
+groups:
+  mongo:
+    patterns: [mongoose, mongodb]  <span class="c"># bez applies-to → tylko version updates</span>
+ignore:
+  - dependency-name: mongodb
+    update-types: [minor, major]   <span class="c"># skrót zapisu; security update i tak podbił minor (#75)</span></pre><table><tr><th>Mechanizm</th><th>Co go budzi</th><th>Co dostajesz</th></tr><tr><td>Alert</td><td>nowa podatność albo zmiana lockfile</td><td>wpis w zakładce Security</td></tr><tr><td>Security update</td><td>alert, do którego jest poprawka</td><td>PR albo <code>security_update_not_possible</code></td></tr><tr><td>Version update</td><td>harmonogram co tydzień</td><td>PR z nowszą wersją, bez związku z podatnością</td></tr></table><div class="callout warn"><strong>Martwe pole</strong>Dla akcji przypiętych do SHA Dependabot nie tworzy alertów <span class="tag t-ver">sprawdzone</span> (dokumentacja). Po #26 wszystkie nasze akcje tak wyglądają. Zostają cotygodniowe aktualizacje, np. #71.</div></section>
+<section class="chapter" id="c4"><div class="eyebrow">Rozdział 4 · Analiza przyczyny</div><h2>27 dni z krytycznym alertem i gotową poprawką</h2><p class="lead">Zegar ruszył 1 grudnia o 22:01 UTC. Poprawka była o 22:02.</p><div class="grid2"><div class="card" style="border-color:var(--ok)"><h4 style="margin-top:0">Oczekiwane</h4>Alert, krótka ocena, merge zielonego PR-a w kilka dni.</div><div class="card" style="border-color:var(--del)"><h4 style="margin-top:0">Faktycznie <span class="tag t-ver">sprawdzone</span></h4>PR #70 otwarty 1.12 o 22:02, zmergowany 28.12 o 20:37. CI było zielone.</div></div><div class="diagram"><svg viewBox="0 0 760 175" role="img" aria-label="Oś czasu alertów od 27 listopada do 28 grudnia 2026"><line class="ax" x1="30" y1="130" x2="745" y2="130"/><rect x="138" y="118" width="593" height="9" rx="3" fill="var(--del)" opacity=".5"/><line x1="51" y1="130" x2="51" y2="20" stroke="var(--new)"/><circle cx="51" cy="130" r="4" fill="var(--new)"/><text class="evt" x="55" y="22">27.11 23:12 pierwsza fala alertów</text><line x1="60" y1="130" x2="60" y2="45" stroke="var(--ok)"/><circle cx="60" cy="130" r="4" fill="var(--ok)"/><text class="evt" x="64" y="47">28.11 08:24 naprawione 37 naraz</text><line x1="138" y1="130" x2="138" y2="75" stroke="var(--del)"/><circle cx="138" cy="130" r="4" fill="var(--del)"/><text class="evt" x="142" y="77">1.12 22:01 cross-spawn critical, po minucie PR #70</text><line x1="386" y1="130" x2="386" y2="100" stroke="var(--mod)"/><circle cx="386" cy="130" r="4" fill="var(--mod)"/><text class="evt" x="390" y="102">13.12 mongodb, PR #75 czerwony</text><line x1="731" y1="130" x2="731" y2="55" stroke="var(--ok)"/><circle cx="731" cy="130" r="4" fill="var(--ok)"/><text class="evt" x="727" y="57" text-anchor="end">28.12 merge #70, #74, #76, #79</text><text class="axt" x="30" y="150">27.11</text><text class="axt" x="338" y="150">11.12</text><text class="axt" x="700" y="150">28.12</text><text class="axt" x="640" y="168">2026, UTC</text></svg></div><h3>5 × dlaczego</h3><ol><li>Alert wisiał 27 dni, <b>bo</b> nikt nie zmergował #70.</li><li>Nikt nie zmergował, <b>bo</b> nikt nie zajrzał do alertów. <span class="tag t-inf">wniosek</span></li><li>Nikt nie zajrzał, <b>bo</b> nie ma na to stałej pory.</li><li>Nie ma pory, <b>bo</b> #32 opisuje przełącznik „włączone”, a nie proces.</li><li>Opisuje przełącznik, <b>bo</b> 24.11 alerty były wyłączone i to był pierwszy brak.</li></ol><div class="callout risk"><strong>Przyczyna źródłowa</strong>Alarm bez dyżuru. Rozwiązanie celuje w „dlaczego” nr 3 i 4.</div><div class="callout ok"><strong>Czy było groźnie?</strong>Raczej nie. Dziury w <code>cross-spawn</code> działają tylko na Windows, a my mamy macOS i CI na Ubuntu. <span class="tag t-ver">sprawdzone</span> To było szczęście, a nie decyzja.</div><table><tr><th>Mechanizm</th><th>Czemu nie wystarcza</th></tr><tr><td>Kolor opaski</td><td>nie zna naszego kodu ani platformy</td></tr><tr><td>Security update</td><td>trzy ostatnie próby dla <code>glob</code> i <code>@vitest/mocker</code> skończyły się błędem <span class="tag t-ver">sprawdzone</span></td></tr><tr><td>Auto-dismiss</td><td>odsyła tylko wybrane typy podatności</td></tr><tr><td>Mail od GitHuba</td><td>przy pierwszym włączeniu nie wysyła maili o zastanych alertach <span class="tag t-ver">sprawdzone</span></td></tr></table></section>
+<section class="chapter" id="c5"><div class="eyebrow">Rozdział 5 · Rozwiązanie</div><h2>Dziesięciu pacjentów, trzy recepty, trzy wypisy</h2><p class="lead">Wszystkie zmiany w tym rozdziale są proponowane. Kod ma charakter ilustracyjny.</p><h3>Zmiana 1: mongodb razem z mongoose</h3><div class="file">backend/package.json</div><pre><span class="rem">"mongodb": "~7.8.0",   "mongoose": "^9.12.2"</span><span class="add">"mongodb": "~7.9.0",   "mongoose": "^9.13.4"</span></pre><div class="wwh"><div>Po co</div><div>Zamyka alert #61, jedyny z paczki używanej na produkcji.</div><div>Czemu ręcznie</div><div>PR #75 wziął <code>mongodb ~7.10.0</code>, a mongoose chce <code>~7.9</code>. Powstały dwie kopie i błąd typów. <span class="tag t-ver">sprawdzone</span></div><div>Sprawdzenie</div><div><code>npm ls mongodb</code> pokazuje jedną wersję (ADR-0007).</div></div><h3>Zmiana 2: vitest i coverage-v8 do 4.1.12</h3><div class="wwh"><div>Po co</div><div>Zamyka 4 alerty <code>@vitest/mocker</code>: #4, #35, #46, #47.</div><div>Czemu nie 5.x</div><div>4.1.12 ma poprawkę i mieści się w <code>^4.1.11</code>. Wersja 5 to osobna migracja.</div><div>Pułapka</div><div>Obie paczki muszą mieć identyczną wersję, inaczej <code>npm ci</code> pada, jak w #68, #69 i #72. <span class="tag t-ver">sprawdzone</span></div></div><h3>Zmiana 3: minimatch 11</h3><div class="wwh"><div>Po co</div><div>Zamyka #55 i #57. Wystarczy odświeżyć lockfile, zakres <code>^11.0.5</code> już na to pozwala. <span class="tag t-ver">sprawdzone</span></div></div><h3>Zmiana 4: trzy odrzucenia z powodem</h3><div class="wwh"><div>Które</div><div>#45 i #53 (<code>minimatch 10.2.6</code>), #51 (<code>glob 13.0.7</code>), wszystkie we frontendzie.</div><div>Dlaczego</div><div>Paczki nadrzędne nie dopuszczają naprawionych wersji, a wzorce plików podajemy sami. <span class="tag t-inf">wniosek</span></div><div>Alternatywa</div><div><code>overrides</code> wymusi wersję, której <code>js-beautify</code> nie obiecuje obsłużyć. <span class="tag t-del">ryzyko</span></div></div><h3>Zmiana 5: dyżur</h3><div class="wwh"><div>Co</div><div>We wtorek, po przebiegu Dependabota: otwarte alerty, decyzja, merge albo odrzucenie.</div><div>Gdzie</div><div>Decyzja o security updates i terminy w komentarzu do #32.</div></div><table><tr><th>Przypadek</th><th>Wynik</th></tr><tr><td>Poprawka jest, ale CI czerwone</td><td>naprawa ręczna, jak <code>mongodb</code></td></tr><tr><td>Poprawki nie ma</td><td>odrzucenie z powodem albo obejście</td></tr><tr><td>Odrzucony alert zaczyna nas dotyczyć</td><td>sami otwieramy go ponownie <span class="tag t-del">ryzyko</span></td></tr></table></section>
+<section class="chapter" id="c6"><div class="eyebrow">Rozdział 6 · Przed i po</div><h2>Ta sama rejestracja, ale z dyżurnym</h2><p class="lead">Narzędzia zostają. Zmienia się to, co dzieje się po alercie.</p><table><tr><th>Zachowanie</th><th>Przed</th><th>Po <span class="tag t-new">proponowane</span></th></tr><tr><td>Otwarte alerty</td><td>10</td><td>0, w tym 3 odrzucone z powodem</td></tr><tr><td>Kolejność napraw</td><td>według koloru albo przypadku</td><td>według realnego ryzyka</td></tr><tr><td>Zielony PR z poprawką</td><td>czeka, aż ktoś go zauważy</td><td>najdalej do wtorku</td></tr><tr><td>Czerwony PR z poprawką</td><td>wisi (#75)</td><td>naprawa ręczna tego samego tygodnia</td></tr><tr><td>Alert, którego nie naprawiamy</td><td>otwarty bez wyjaśnienia</td><td>zamknięty z powodem</td></tr><tr><td>Issue #32</td><td>„alerty wyłączone” (nieaktualne)</td><td>decyzja i zasady w komentarzu</td></tr></table></section>
+<section class="chapter" id="c7"><div class="eyebrow">Rozdział 7 · Przykłady interaktywne</div><h2>Weź dyżur na SOR</h2><p class="lead">Najpierw sprawdź, ile alerty czekają przy różnych zasadach. Potem oceń pojedynczy alert.</p><div class="callout inf"><strong>Model edukacyjny</strong>Czas w dniach. Terminy to propozycja: „teraz” 2 dni, „w tym tygodniu” 7, „przy okazji” 30. Czerwony PR dokłada 1 dzień pracy.</div><h3>Symulator dyżuru</h3><div class="sim-controls"><span class="pill">Zasada:</span><div class="seg" id="cfgSeg" role="group"><button data-cfg="dzis" aria-pressed="true">dziś (bez dyżuru)</button><button data-cfg="tydzien" aria-pressed="false">przegląd we wtorek</button><button data-cfg="mail" aria-pressed="false">wtorek + mail o pilnych</button><button data-cfg="auto" aria-pressed="false">auto-merge</button></div></div><div class="sim-controls"><span class="pill">Scenariusz:</span><div class="seg" id="scSeg" role="group"><button data-sc="s1" aria-pressed="true">Grudzień 2026</button><button data-sc="s2" aria-pressed="false">Spokojny tydzień</button><button data-sc="s3" aria-pressed="false">Pilna dziura w środę</button><button data-sc="s4" aria-pressed="false">Pilna, ale PR czerwony</button></div></div><p class="hint">Spróbuj: grudzień: dziś ↔ przegląd we wtorek; pilna dziura: przegląd ↔ wtorek + mail; PR czerwony: auto-merge ↔ wtorek + mail.</p><div class="rows"><table id="simTable"><thead><tr><th>Alert</th><th>Ocena</th><th>Data</th><th>PR bota</th><th>Dziś trwa (dni)</th><th></th></tr></thead><tbody></tbody></table><button id="addRow">+ dodaj</button></div><div class="bars diagram" id="simBars"></div><label class="pill" for="tSlider">Dzień: <span id="tLabel"></span></label><input type="range" id="tSlider" min="0" max="10" step="1"><div class="statebox" id="simCards"></div><div class="verdict" id="simVerdict" aria-live="polite"></div><div class="log" id="simLog"></div><h3>Kalkulator 1: triage alertu</h3><p class="hint">Wybierz prawdziwy alert albo „własny”. Zgadnij wynik, zanim spojrzysz.</p><div class="sim-controls"><select id="t1" aria-label="Alert"></select><span id="t1c" hidden><select id="t1w" aria-label="Gdzie działa"><option value="prod">działa w aplikacji</option><option value="image">leży w obrazie, nieużywany</option><option value="dev">tylko dev i CI</option></select> <label class="pill"><input type="checkbox" id="t1p" checked> nasza platforma</label> <label class="pill"><input type="checkbox" id="t1f"> używamy tej funkcji</label> <label class="pill"><input type="checkbox" id="t1x" checked> jest poprawka</label></span></div><pre class="calc-out" id="t1o" aria-live="polite"></pre><h3>Kalkulator 2: czy dependabot.yml zatrzyma ten PR?</h3><p class="hint">Ta sama paczka, inny powód aktualizacji, inny wynik.</p><div class="sim-controls"><select id="d1" aria-label="Przypadek"></select><span id="d1c" hidden><select id="d1k" aria-label="Rodzaj"><option value="version">version update</option><option value="security">security update</option></select> <select id="d1p" aria-label="Paczka"><option>mongodb</option><option>express</option></select> <select id="d1j" aria-label="Skok"><option>patch</option><option>minor</option><option>major</option></select> <label class="pill">wiek wydania (dni) <input id="d1a" type="number" min="0" value="3" style="width:60px"></label></span></div><pre class="calc-out" id="d1o" aria-live="polite"></pre><h3>Suwaki: jak często dyżur?</h3><div class="sl"><label for="slN">Przegląd co</label><input type="range" id="slN" min="1" max="30" value="7"><span id="slNV"></span></div><div class="sl"><label for="slS">Termin naprawy</label><input type="range" id="slS" min="1" max="30" value="7"><span id="slSV"></span></div><div class="verdict" id="slOut" aria-live="polite"></div></section>
+<section class="chapter" id="c8"><div class="eyebrow">Rozdział 8 · Decyzje i kompromisy</div><h2>Czego nie automatyzujemy i dlaczego</h2><p class="lead">✓ oznacza rekomendację. Ostatnie słowo należy do Ciebie. <span class="tag t-open">otwarte</span></p><table><tr><th>Opcja</th><th>Za</th><th>Przeciw</th><th>Kiedy lepsza</th></tr><tr><td>✓ Security updates włączone</td><td>poprawka czeka gotowa</td><td>czasem czerwony PR</td><td>prawie zawsze</td></tr><tr><td>Security updates wyłączone</td><td>mniej PR-ów</td><td>każdą poprawkę robisz sam</td><td>przy regułach triage wybierających alerty</td></tr><tr><td>✓ Przegląd co tydzień</td><td>15 minut, wspólnie z PR-ami</td><td>pilne czeka do 6 dni</td><td>mały projekt</td></tr><tr><td>Auto-merge zielonych PR-ów</td><td>zero czekania</td><td>nikt nie czyta zmian, a przejęta wersja wchodzi sama</td><td>bardzo dobre testy i dużo PR-ów</td></tr><tr><td>✓ Odrzucenie z powodem</td><td>czysta lista, ślad decyzji</td><td>trzeba pamiętać o powrocie</td><td>brak poprawki i brak ryzyka</td></tr><tr><td><code>overrides</code> w npm</td><td>zamyka alert od razu</td><td>wymusza niesprawdzoną wersję</td><td>dziura jest u nas osiągalna</td></tr></table><div class="callout open"><strong>Do decyzji: vitest w obrazie</strong><code>better-auth</code> ma <code>vitest</code> jako opcjonalny peer, więc <code>npm ci --omit=dev</code> go instaluje. <span class="tag t-ver">sprawdzone</span> Obraz jest większy, a skaner zgłosi więcej. Czy robimy na to osobny task?</div></section>
+<section class="chapter" id="c9"><div class="eyebrow">Rozdział 9 · Plan dalej</div><h2>Od najgroźniejszego do porządków</h2><p class="lead">Każdy krok kończy się czymś, co da się sprawdzić.</p><div class="step"><div class="n">1</div><div>Triage: przechodzisz 10 alertów kalkulatorem i zapisujesz decyzje <span class="tag t-new">proponowane</span></div></div><div class="step"><div class="n">2</div><div><code>mongodb</code> + <code>mongoose</code>, jeden commit, pełne testy backendu <span class="tag t-new">proponowane</span></div></div><div class="step"><div class="n">3</div><div><code>vitest</code> + <code>coverage-v8</code> 4.1.12 w obu pakietach <span class="tag t-new">proponowane</span></div></div><div class="step"><div class="n">4</div><div><code>minimatch</code> w lockfile korzenia i frontendu <span class="tag t-new">proponowane</span></div></div><div class="step"><div class="n">5</div><div>PR z tabelą triage, merge po zielonym CI <span class="tag t-new">proponowane</span></div></div><div class="step"><div class="n">6</div><div>Odrzucenie 3 alertów, komentarz i zamknięcie #32 <span class="tag t-new">proponowane</span></div></div><p>Taka kolejność, bo produkcja idzie pierwsza, a odrzucamy dopiero to, czego naprawić się nie dało.</p></section>
+<section class="chapter" id="c10"><div class="eyebrow">Rozdział 10 · Weryfikacja</div><h2>Skąd wiemy, że pacjent jest zdrowy</h2><p class="lead">Zielone CI to za mało. Alert musi zniknąć na GitHubie.</p><table><tr><th>Ryzyko</th><th>Test</th><th>Oczekiwany wynik</th></tr><tr><td>Dwie kopie sterownika</td><td><code>npm ls mongodb</code> i <code>pinnedDeps.spec.ts</code></td><td>jedna wersja 7.9.x</td></tr><tr><td>Niezgodny vitest</td><td><code>npm ci</code> i testy z coverage w obu pakietach</td><td>bez ERESOLVE, testy zielone</td></tr><tr><td>Regresja bazy lub logowania</td><td><code>make test</code> i <code>make e2e</code></td><td>zielone</td></tr><tr><td>Alert dalej otwarty</td><td><code>gh api …/dependabot/alerts?state=open</code> po merge'u</td><td>zostają tylko #45, #51, #53</td></tr><tr><td>Naprawa niewidoczna od razu</td><td>odczekać na ponowny skan <code>main</code></td><td>status <code>fixed</code> <span class="tag t-ass">założenie</span></td></tr></table><div class="callout warn"><strong>Założenie</strong>Nie wiem, czy GitHub wysyła Ci maile o alertach. <span class="tag t-ass">założenie</span> Sprawdzisz to w Settings → Notifications. Od tego zależy wariant „wtorek + mail”.</div></section>
+<section class="chapter" id="c11"><div class="eyebrow">Rozdział 11 · Sprawdź się</div><h2>Osiem pytań na koniec dyżuru</h2><p class="lead">Najpierw odpowiedz na głos, potem odsłoń.</p><div class="q"><div class="eyebrow">Przewidź</div><code>cross-spawn</code> critical w narzędziach deweloperskich czy <code>mongodb</code> medium na produkcji: co najpierw?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden><code>mongodb</code>: działa w aplikacji, więc zmiana w kodzie może otworzyć dziurę. <code>cross-spawn</code> dotyczył tylko Windows. Ale zielony PR merguje się w minutę, więc w praktyce robisz oba.</div></div><div class="q"><div class="eyebrow">Przyczyna</div>Dlaczego poprawka czekała 27 dni?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Był alarm, nie było dyżuru. Robot otworzył PR po minucie.</div></div><div class="q"><div class="eyebrow">Granice</div>Czego severity nie wie o Twojej aplikacji?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Czy paczka działa na produkcji, czy używasz podatnej funkcji i czy atakujący może do niej dotrzeć.</div></div><div class="q"><div class="eyebrow">Przewidź</div><code>mongodb</code> ma <code>ignore</code> dla wersji minor. Czemu #75 i tak podbił minor?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>To security update. <code>update-types</code> i <code>cooldown</code> dotyczą tylko version updates.</div></div><div class="q"><div class="eyebrow">Brzeg</div>Alert mówi „development”. Czy paczki na pewno nie ma w obrazie?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Nie. <code>vitest</code> jest w obrazie backendu jako opcjonalny peer <code>better-auth</code>.</div></div><div class="q"><div class="eyebrow">Kompromis</div>Czemu nie auto-merge?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Karencja nie chroni security updates, więc przejęta wersja mogłaby wejść bez czytania. A czerwonych PR-ów auto-merge i tak nie naprawi.</div></div><div class="q"><div class="eyebrow">Alternatywa</div>Kiedy odrzucenie alertu jest uczciwe?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Gdy poprawki nie da się wziąć, dziura nas nie dotyczy i zapisujesz powód.</div></div><div class="q"><div class="eyebrow">Weryfikacja</div>Skąd wiesz, że #61 jest załatwiony?<br><button class="rev" aria-expanded="false">Pokaż odpowiedź</button><div class="ans" hidden>Status <code>fixed</code> na GitHubie po merge'u, jedna wersja w <code>npm ls mongodb</code> i zielone testy.</div></div><h3>Wyjaśnij to komuś</h3><textarea aria-label="Twoje wyjaśnienie" placeholder="W 3–4 zdaniach: czym różni się alert od ryzyka i co robisz z nowym alertem."></textarea><button class="rev" aria-expanded="false">Pokaż wzorcową odpowiedź</button><div class="ans card" hidden>Alert mówi, że mamy wersję ze znaną dziurą. Ryzyko zależy od tego, gdzie paczka działa i czy ktoś może tej dziury użyć. Raz w tygodniu oceniam nowe alerty: osiągalne na produkcji naprawiam od razu, resztę hurtem. Czego nie da się naprawić, odrzucam z zapisanym powodem.</div></section>
+<section class="chapter" id="c12"><div class="eyebrow">Rozdział 12 · Model mentalny</div><h2>Cztery pytania, cztery decyzje</h2><p class="lead">Tyle wystarczy zapamiętać.</p><div class="diagram"><svg viewBox="0 0 720 100" role="img" aria-label="Przepływ: alert, gdzie działa, czy osiągalne, czy jest poprawka, decyzja"><g class="node "><rect x="5" y="25" width="100" height="50" rx="8"/><text x="15" y="46">Alert</text><text class="s" x="15" y="64">kolor opaski</text></g><g class="node "><rect x="135" y="25" width="125" height="50" rx="8"/><text x="145" y="46">Gdzie działa?</text><text class="s" x="145" y="64">prod / obraz / dev</text></g><g class="node "><rect x="290" y="25" width="130" height="50" rx="8"/><text x="300" y="46">Osiągalne?</text><text class="s" x="300" y="64">platforma, funkcja</text></g><g class="node "><rect x="450" y="25" width="115" height="50" rx="8"/><text x="460" y="46">Poprawka?</text><text class="s" x="460" y="64">jest / nie ma</text></g><g class="node done"><rect x="595" y="25" width="120" height="50" rx="8"/><text x="605" y="46">Decyzja</text><text class="s" x="605" y="64">z terminem</text></g><path class="edge" d="M105 50 L135 50 M260 50 L290 50 M420 50 L450 50 M565 50 L595 50"/></svg></div><div class="chips"><span class="tag t-open">vitest w obrazie: osobny task?</span><span class="tag t-open">terminy 2 / 7 / 30 dni</span><span class="tag t-open">czemu grupa vitest nie objęła coverage-v8?</span><span class="tag t-ass">maile o alertach</span></div><table><tr><th>Pojęcie</th><th>Znaczenie</th></tr><tr><td>advisory (GHSA)</td><td>opis podatności z zakresem wersji</td></tr><tr><td>scope</td><td>runtime albo development według lockfile</td></tr><tr><td>transitive</td><td>paczka wciągnięta przez inną paczkę</td></tr><tr><td>triage</td><td>ocena i kolejność, zanim zacznie się leczenie</td></tr><tr><td>dismiss</td><td>zamknięcie alertu bez naprawy, z powodem</td></tr></table><footer>2026-12-28 · gałąź <code>chore/dependabot-alerts</code> · Źródła: issue #32, alerty z <code>gh api</code>, logi Dependabota, PR-y #68–#79, lockfile, <code>backend/Dockerfile</code>, próbne <code>npm ci --omit=dev</code>, ADR-0007, docs.github.com. Czasy w UTC.</footer></section>
+</main>
+<script>
+(function(){
+var root=document.documentElement;
+try{var sv=localStorage.getItem('t32-theme');if(sv)root.dataset.theme=sv;}catch(e){}
+document.getElementById('themeBtn').onclick=function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('t32-theme',root.dataset.theme);}catch(e){}};
+var side=document.getElementById('side'),mb=document.getElementById('menuBtn');
+mb.onclick=function(){mb.setAttribute('aria-expanded',side.classList.toggle('open'));};
+side.addEventListener('click',function(e){if(e.target.closest('a'))side.classList.remove('open');});
+var bar=document.getElementById('progress');
+function sc(){var h=document.documentElement,p=h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0;bar.style.width=p+'%';bar.setAttribute('aria-valuenow',Math.round(p));}
+document.addEventListener('scroll',sc,{passive:true});sc();
+var links=document.querySelectorAll('nav a');
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){for(var i=0;i<links.length;i++){links[i].classList.toggle('active',links[i].getAttribute('href')==='#'+en.target.id);}}});},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('section.chapter').forEach(function(s){io.observe(s);});}
+var revs=document.querySelectorAll('.rev');
+for(var i=0;i<revs.length;i++){revs[i].onclick=function(){var a=this.nextElementSibling;a.hidden=!a.hidden;this.setAttribute('aria-expanded',String(!a.hidden));};}
+})();
+
+(function(){
+var D={db:['Advisory Database','Baza znanych podatności GitHuba. Alerty budzą tylko wpisy sprawdzone przez GitHub.','github.com/advisories'],
+lock:['3 lockfile','Dokładne wersje wszystkich paczek, także pośrednich. 9 z 10 otwartych alertów dotyczy paczek pośrednich.','package-lock.json, backend/, frontend/'],
+alert:['Alert','Wersja z lockfile pasuje do podatnego zakresu. Otwarte: 8 medium i 2 low.','zakładka Security → Dependabot'],
+auto:['Auto-dismiss','Domyślna reguła dla repo publicznych. Zamknęła dwa alerty semver i jeden parse5.','alerty #66, #67, #68'],
+sec:['Security update','Od razu próbuje otworzyć PR z poprawką. Gdy zależności na to nie pozwalają, zapisuje security_update_not_possible.','np. #70, #75, #79'],
+triage:['⚠ Triage: Ty','Jedyny krok, którego nie robi robot: ocena, czy dziura dotyczy nas. Tu alerty czekały 27 dni.','brakujący proces, issue #32'],
+yml:['dependabot.yml','Harmonogram, grupy, karencja i wyjątki dla zwykłych aktualizacji.','.github/dependabot.yml'],
+ver:['Version update','Co tydzień podbija wersje, także bez podatności. Czeka 7 dni od wydania.','np. #71, #78'],
+pr:['PR + CI','Poprawka przechodzi te same 4 checki co Twój kod. Czerwony PR nie wejdzie.','ci.yml, ruleset main'],
+main:['main','Po merge GitHub skanuje lockfile ponownie i oznacza alert jako fixed.','gałąź domyślna']};
+var p=document.getElementById('diagPanel'),ns=document.querySelectorAll('#c3 .node.hot');
+function show(n){for(var i=0;i<ns.length;i++)ns[i].classList.remove('sel');n.classList.add('sel');var d=D[n.getAttribute('data-id')];p.innerHTML='<h4>'+d[0]+'</h4><p>'+d[1]+'</p><div class="file">'+d[2]+'</div>';}
+for(var i=0;i<ns.length;i++)(function(n){n.addEventListener('click',function(){show(n);});n.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();show(n);}});})(ns[i]);
+})();
+var SIM=(function(){
+var SC={s1:[{n:'@vitest/mocker',c:'okazja',start:'2026-11-27',pr:'none',d:31,o:1},{n:'cross-spawn',c:'okazja',start:'2026-12-01',pr:'green',d:27},{n:'glob',c:'okazja',start:'2026-12-01',pr:'none',d:27,o:1},{n:'minimatch (korzeń)',c:'okazja',start:'2026-12-07',pr:'none',d:21,o:1},{n:'mongodb',c:'tydzien',start:'2026-12-13',pr:'red',d:15,o:1}],
+s2:[{n:'paczka lintera',c:'okazja',start:'2026-12-17',pr:'green',d:4}],
+s3:[{n:'dziura w API',c:'teraz',start:'2026-12-16',pr:'green',d:5},{n:'paczka lintera',c:'okazja',start:'2026-12-17',pr:'green',d:5}],
+s4:[{n:'dziura w API',c:'teraz',start:'2026-12-16',pr:'red',d:9}]};
+var C={teraz:'teraz',tydzien:'w tym tygodniu',okazja:'przy okazji'},L={teraz:2,tydzien:7,okazja:30},PR={green:'zielony',red:'czerwony',none:'brak'};
+var st={cfg:'dzis',sc:'s1',rows:[],t:0};
+function num(s){var m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);return m?Date.UTC(+m[1],m[2]-1,+m[3])/864e5:Date.UTC(2026,11,1)/864e5;}
+function fmt(d){var x=new Date(d*864e5);return x.getUTCDate()+'.'+(x.getUTCMonth()+1);}
+function wait(r,cfg){
+ var fix=r.pr==='red'?1:0,tue=(2-new Date(r.s*864e5).getUTCDay()+7)%7;
+ if(cfg==='tydzien')return {w:tue+fix,why:'przegląd we wtorek'};
+ if(cfg==='mail')return r.c==='teraz'?{w:1+fix,why:'mail, reakcja następnego dnia'}:{w:tue+fix,why:'przegląd we wtorek'};
+ if(cfg==='auto'&&r.pr==='green')return {w:0,why:'auto-merge',auto:1};
+ return {w:r.d,why:cfg==='auto'?'auto-merge tu nie pomoże':'ktoś w końcu zauważył',open:!!r.o};}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function opts(m,v){var h='';for(var k in m)h+='<option value="'+k+'"'+(k===v?' selected':'')+'>'+m[k]+'</option>';return h;}
+function table(){document.querySelector('#simTable tbody').innerHTML=st.rows.map(function(r,i){return '<tr data-i="'+i+'"><td><input class="w" data-f="n" value="'+esc(r.n)+'" aria-label="Alert"></td><td><select data-f="c" aria-label="Ocena">'+opts(C,r.c)+'</select></td><td><input class="w" data-f="start" value="'+esc(r.start)+'" aria-label="Data RRRR-MM-DD"></td><td><select data-f="pr" aria-label="PR bota">'+opts(PR,r.pr)+'</select></td><td><input data-f="d" type="number" min="0" value="'+r.d+'" aria-label="Dni dziś"></td><td><button class="del" aria-label="Usuń wiersz">✕</button></td></tr>';}).join('');}
+function verdict(rs){var late=[],auto=false;st.rows.forEach(function(r,i){if(rs[i].w>L[r.c])late.push(r.n+' ('+rs[i].w+' dni, termin '+L[r.c]+')');if(rs[i].auto)auto=true;});
+ if(late.length)return ['bad','✕ Po terminie: '+late.join(', ')];
+ if(auto)return ['meh','~ W terminie, ale zmiany weszły bez czytania'];
+ return ['good','✓ Każdy alert obsłużony w terminie'];}
+function draw(){
+ st.rows.forEach(function(r){r.s=num(r.start);r.d=Math.max(0,+r.d||0);});
+ var rs=st.rows.map(function(r){return wait(r,st.cfg);}),lo=1e9,hi=-1e9;
+ st.rows.forEach(function(r,i){lo=Math.min(lo,r.s);hi=Math.max(hi,r.s+rs[i].w,r.s+Math.min(L[r.c],9));});if(lo>hi){lo=num('2026-12-01');hi=lo+7;}lo-=1;hi+=1;
+ var sl=document.getElementById('tSlider');sl.min=lo;sl.max=hi;if(st.t<lo||st.t>hi)st.t=hi;sl.value=st.t;var t=+st.t;document.getElementById('tLabel').textContent=fmt(t);
+ var W=700,A=160,H=st.rows.length*30+30;function X(d){return A+(d-lo)/(hi-lo)*(W-A-20);}
+ var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Paski: ile dni czeka każdy alert">';
+ st.rows.forEach(function(r,i){var y=10+i*30,q=rs[i],late=q.w>L[r.c],col=late?'var(--del)':'var(--ok)';
+  s+='<text class="evt" x="6" y="'+(y+15)+'">'+esc(r.n).slice(0,22)+'</text><rect x="'+X(r.s)+'" y="'+(y+5)+'" width="'+Math.max(3,X(r.s+q.w)-X(r.s))+'" height="12" rx="3" fill="'+col+'" opacity=".5"/>';
+  if(!q.open)s+='<circle cx="'+X(r.s+q.w)+'" cy="'+(y+11)+'" r="6" fill="'+col+'"/>';});
+ s+='<line x1="'+X(t)+'" y1="0" x2="'+X(t)+'" y2="'+(H-14)+'" stroke="var(--accent)" stroke-dasharray="4 3"/><text class="axt" x="'+A+'" y="'+(H-2)+'">'+fmt(lo)+'</text><text class="axt" x="'+(W-50)+'" y="'+(H-2)+'">'+fmt(hi)+'</text></svg>';
+ document.getElementById('simBars').innerHTML=s;
+ var open=0,c=st.rows.map(function(r,i){var q=rs[i],x=t<r.s?'jeszcze nie ma':(t<r.s+q.w||q.open)?'czeka '+(Math.min(t-r.s,q.w))+' dni':'załatwiony';if(x.indexOf('czeka')===0)open++;return '<div><b>'+esc(r.n)+'</b><br>'+x+'</div>';}).join('');
+ document.getElementById('simCards').innerHTML=c+'<div style="border-color:var(--accent)"><b>Poczekalnia teraz</b><br>'+open+'</div>';
+ var v=verdict(rs),e=document.getElementById('simVerdict');e.className='verdict '+v[0];e.textContent=v[1];e.setAttribute('data-kind',v[0]);
+ var ev=[];st.rows.forEach(function(r,i){var q=rs[i];ev.push([r.s,r.n+': alert, ocena „'+C[r.c]+'”, PR bota: '+PR[r.pr]]);ev.push([r.s+q.w,r.n+': '+(q.open?'nadal otwarty':'załatwiony po '+q.w+' dniach ('+q.why+')')]);});
+ ev.sort(function(a,b){return a[0]-b[0];});document.getElementById('simLog').innerHTML=ev.map(function(x){return '<div'+(x[0]>t?' class="fut"':'')+'>'+fmt(x[0])+'  '+esc(x[1])+'</div>';}).join('');}
+function press(id,a,v){var b=document.querySelectorAll('#'+id+' button');for(var i=0;i<b.length;i++)b[i].setAttribute('aria-pressed',String(b[i].getAttribute(a)===v));}
+function load(k){st.sc=k;st.rows=JSON.parse(JSON.stringify(SC[k]));st.t=1e9;press('scSeg','data-sc',k);table();draw();}
+function cfg(k){st.cfg=k;st.t=1e9;press('cfgSeg','data-cfg',k);draw();}
+document.getElementById('cfgSeg').onclick=function(e){var b=e.target.closest('button');if(b)cfg(b.getAttribute('data-cfg'));};
+document.getElementById('scSeg').onclick=function(e){var b=e.target.closest('button');if(b)load(b.getAttribute('data-sc'));};
+document.getElementById('tSlider').oninput=function(){st.t=+this.value;draw();};
+var tb=document.querySelector('#simTable tbody');
+tb.addEventListener('change',function(e){var f=e.target.getAttribute('data-f');if(!f)return;st.rows[+e.target.closest('tr').getAttribute('data-i')][f]=e.target.value;st.t=1e9;draw();});
+tb.addEventListener('click',function(e){var b=e.target.closest('button.del');if(!b)return;st.rows.splice(+b.closest('tr').getAttribute('data-i'),1);table();st.t=1e9;draw();});
+document.getElementById('addRow').onclick=function(){st.rows.push({n:'nowy alert',c:'tydzien',start:'2026-12-18',pr:'green',d:10});table();st.t=1e9;draw();};
+load('s1');return {load:load,cfg:cfg};
+})();
+(function(){
+function pad(s){while(s.length<22)s+=' ';return s;}
+function line(k,v,c){return pad(k)+'= '+(c?'<span class="'+c+'">'+v+'</span>':v)+'\n';}
+var W={prod:'działa w aplikacji',image:'leży w obrazie, nieużywany',dev:'tylko dev i CI'};
+var A=[['#61 mongodb (medium)','medium','prod',1,0,1,'OIDC: nie używamy. Ale to sterownik produkcyjnej bazy, więc nie odkładamy.'],
+['#47 @vitest/mocker, backend (medium)','medium','image',0,0,1,'Dziura tylko na Windows. Paczka trafia do obrazu przez better-auth.'],
+['#35 @vitest/mocker, frontend (medium)','medium','dev',1,0,1,'Dotyczy mocków przez serwer dev. Nasze testy działają w jsdom.'],
+['#57 minimatch 11, frontend (low)','low','dev',1,0,1,'Opcje podaje ESLint, nie atakujący.'],
+['#53 minimatch 10, frontend (medium)','medium','dev',1,0,0,'glob i editorconfig trzymają wersję 10.'],
+['#51 glob, frontend (medium)','medium','dev',1,0,0,'js-beautify wymaga glob ^13, poprawka jest w 14.0.6.'],
+['#54 cross-spawn (critical, już naprawiony)','critical','dev',0,0,1,'Czerwona opaska, ale tylko na Windows.'],
+['przykład: osiągalna dziura w express (high)','high','prod',1,1,1,'Tak wygląda prawdziwy pożar.']];
+var s=document.getElementById('t1');s.innerHTML=A.map(function(a,i){return '<option value="'+i+'">'+a[0]+'</option>';}).join('')+'<option value="x">własny…</option>';
+function g(i){return document.getElementById(i);}
+function run(){var x=s.value==='x';g('t1c').hidden=!x;var a=x?['własny','?',g('t1w').value,g('t1p').checked,g('t1f').checked,g('t1x').checked,'Zmień jedno pole i zobacz, co przestawia decyzję.']:A[+s.value];
+ var reach=!!(a[3]&&a[4]),r=a[2]==='prod'&&reach?'TERAZ':(a[2]==='prod'||reach)?'W TYM TYGODNIU':a[5]?'PRZY OKAZJI':'ODRZUĆ Z POWODEM';
+ if(!a[5]&&r!=='ODRZUĆ Z POWODEM')r+=' (obejście, bo brak poprawki)';
+ g('t1o').innerHTML=line('kolor opaski',a[1])+line('gdzie',W[a[2]],a[2]==='prod'?'n':'')+line('nasza platforma',a[3]?'tak':'nie',a[3]?'':'y')+line('używamy funkcji',a[4]?'tak':'nie',a[4]?'n':'y')+line('osiągalne',reach?'TAK':'nie',reach?'n':'y')+line('poprawka do wzięcia',a[5]?'tak':'nie',a[5]?'y':'n')+line('decyzja',r,r.indexOf('TERAZ')===0?'n':'y')+'<span class="c"># '+a[6]+'</span>';
+ g('t1o').setAttribute('data-result',r);}
+s.onchange=run;['t1w','t1p','t1f','t1x'].forEach(function(i){g(i).onchange=run;});run();
+var B=[['mongodb 7.8 → 7.10, bo jest alert (#75)','security','mongodb','minor',9],['mongodb 7.8 → 7.9, zwykła aktualizacja','version','mongodb','minor',30],['express patch, wydany 2 dni temu','version','express','patch',2],['express patch, wydany 2 dni temu, ale jest alert','security','express','patch',2],['express patch, wydany 10 dni temu','version','express','patch',10]];
+var d=g('d1');d.innerHTML=B.map(function(b,i){return '<option value="'+i+'">'+b[0]+'</option>';}).join('')+'<option value="x">własny…</option>';
+function run2(){var x=d.value==='x';g('d1c').hidden=!x;var b=x?['',g('d1k').value,g('d1p').value,g('d1j').value,+g('d1a').value||0]:B[+d.value];
+ var sec=b[1]==='security',cd=!sec&&b[4]<7,ig=!sec&&b[2]==='mongodb'&&b[3]!=='patch',r=cd||ig?'BRAK PR':'PR POWSTAJE';
+ g('d1o').innerHTML=line('rodzaj',b[1]+' update')+line('paczka',b[2]+' ('+b[3]+')')+line('wiek wydania',b[4]+' dni')+line('cooldown 7 dni',sec?'nie dotyczy security':cd?'CZEKA':'minął',cd?'n':'')+line('ignore update-types',sec?'nie dotyczy security':ig?'POMIJA':'brak reguły',ig?'n':'')+line('groups',sec?'nie dotyczy (brak applies-to)':b[2]==='mongodb'?'mongo':b[3]==='major'?'osobny PR':'minor-patch')+line('wynik',r,r==='BRAK PR'?'n':'y')+'<span class="c"># '+(sec?'szybciej, ale bez naszych zabezpieczeń: przeczytaj zmiany przed merge':'obowiązują wszystkie zasady z dependabot.yml')+'</span>';
+ g('d1o').setAttribute('data-result',r);}
+d.onchange=run2;['d1k','d1p','d1j','d1a'].forEach(function(i){g(i).onchange=run2;g(i).oninput=run2;});run2();
+var a=g('slN'),b=g('slS'),o=g('slOut');
+function run3(){var n=+a.value,t=+b.value;g('slNV').textContent=n+' dni';g('slSV').textContent=t+' dni';o.className='verdict '+(n<=t?'good':'bad');o.textContent=(n<=t?'✓ ':'✕ ')+'W najgorszym razie '+n+' dni: '+(n-1)+' czekania i 1 na naprawę. '+(n<=t?'Mieści się w terminie.':'Przekracza termin o '+(n-t)+'.')+' Granica: przegląd co '+t+' dni.';}
+a.oninput=run3;b.oninput=run3;run3();
+})();
+</script>
+</body>
+</html>
