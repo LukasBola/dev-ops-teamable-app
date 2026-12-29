@@ -43,7 +43,7 @@
     "eslint-plugin-playwright": "^2.12.3",
     "eslint-plugin-vue": "~10.14.0",
     "jiti": "^2.6.1",
-    "jsdom": "^29.0.2",
+    "jsdom": "^31.3.0",
     "npm-run-all2": "^8.0.4",
     "oxlint": "~1.99.0",
     "prettier": "3.10.3",
